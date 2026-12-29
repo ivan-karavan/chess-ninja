@@ -8,7 +8,9 @@ const move = async (p: Page, a: string, b: string) => { await cell(p, a).tap(); 
 
 test('changing a real-game rating sample and making analysis moves preserves the lesson', async ({ page }) => {
   await page.goto('/')
-  await btn(page, 'Итальянская партия').tap()
+  // On a cold WebKit start the heading can move while the Cyrillic font loads.
+  await page.evaluate(() => document.fonts.ready)
+  await btn(page, 'Итальянская партия').tap({ timeout: 15000 })
   await page.getByText('Результаты партий', { exact: true }).tap()
   await expect(page.getByText(/5.560 партий/)).toBeVisible()
   await page.getByLabel('Рейтинг Lichess').selectOption('1200-1400')

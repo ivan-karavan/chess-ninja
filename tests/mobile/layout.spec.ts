@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 
+const tap = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).tap()
+
 async function fitsScreen(page: Page) {
   const sizes = [[320,568],[390,664],[390,844],[480,320],[520,320],[568,320],[667,375],[768,1024],[1024,768],[1280,720]]
   for (const [width, height] of sizes) {
@@ -98,40 +100,52 @@ test('the board stays central on desktop, with modes and coaching at its sides',
   await expect(page.locator('.move-arrow')).toHaveCount(0)
 })
 
-test('mode, analysis, save, game and import controls fit without page or dialog scrolling', async ({ page }) => {
-  const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
+test('mode choices and game setup from a lesson fit without scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/')
-  await tap('В избранное')
+  await tap(page, 'В избранное')
   await expect(page.getByRole('button', { name: 'Убрать из избранного' })).toBeVisible()
-  await tap('Сыграть e4')
+  await tap(page, 'Сыграть e4')
   await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '2')
   await page.locator('.mode-picker').tap()
   await fitsScreen(page)
-  await tap('Закрыть')
-  await tap('Разбор')
+  await tap(page, 'Закрыть')
+  await tap(page, 'Игра')
+  await expect(page.getByRole('button', { name: 'Из позиции тренировки' })).toBeVisible()
+  await fitsScreen(page)
+})
+
+test('the analysis board, selected move and save dialog fit without scrolling', async ({ page }) => {
+  await page.goto('/')
+  await tap(page, 'Сыграть e4')
+  await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '2')
+  await tap(page, 'Разбор')
   const dialog = page.getByRole('dialog')
   await dialog.locator('[data-square="g1"]').tap()
   await dialog.locator('[data-square="f3"]').tap()
   await expect(dialog.locator('.notation .active')).toHaveText('Nf3')
   await expect(page.getByText(/Глубина/)).toBeVisible({ timeout: 15000 })
   await fitsScreen(page)
-  await tap('Сохранить вариант')
+  await tap(page, 'Сохранить вариант')
   await fitsScreen(page)
-  await tap('Закрыть')
-  await tap('Закрыть')
-  await tap('Игра')
-  await fitsScreen(page)
-  await tap('Дебюты')
-  await tap('Загрузить партию (PGN)')
+  await tap(page, 'Закрыть')
+  await tap(page, 'Закрыть')
+  await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '2')
+})
+
+test('the import form and the board with a long game name fit without scrolling', async ({ page }) => {
+  await page.goto('/')
+  await tap(page, 'Дебюты')
+  await tap(page, 'Загрузить партию (PGN)')
+  const dialog = page.getByRole('dialog')
   await fitsScreen(page)
   const name = 'Моя партия на городском турнире '.repeat(8).trim()
   await dialog.getByLabel('Название', { exact: true }).fill(name)
   await dialog.getByLabel('Запись партии (PGN)').fill('1. e4 e5 2. Nf3')
-  await tap('Сохранить и начать')
+  await tap(page, 'Сохранить и начать')
   await expect(page.locator('.cover h1')).toHaveText('Вариант №1')
   await fitsScreen(page)
-  await tap('Мои варианты')
+  await tap(page, 'Мои варианты')
   await expect(page.getByRole('dialog')).toContainText(name)
 })
 
