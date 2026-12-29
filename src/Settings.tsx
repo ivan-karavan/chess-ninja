@@ -12,8 +12,8 @@ const switches = {
   markers: 'Доступные ходы', arrows: 'Стрелки в обучении',
 }
 const states = {
-  ready: 'Доступно без сети', loading: 'Загрузка для игры без сети…', insecure: 'Для офлайн-режима нужен HTTPS и поддержка Service Worker.',
-  error: 'Кэш недоступен. Проверьте сеть и перезагрузите страницу.', local: 'Офлайн-режим включается в готовой сборке.',
+  ready: 'Доступно без сети', loading: 'Загружаем уроки и Stockfish…', insecure: 'Браузер не может сохранить приложение для игры без сети.',
+  error: 'Не удалось сохранить приложение. Проверьте интернет и обновите страницу.', local: 'Без сети работает опубликованная версия.',
 }
 
 export function SettingsSheet({ device }: { device: ReturnType<typeof usePlatform> }) {
@@ -32,6 +32,7 @@ export function SettingsSheet({ device }: { device: ReturnType<typeof usePlatfor
     <section className="pref-section install">
       <h3><Smartphone size={20}/>{device.installed ? 'Приложение установлено' : 'Установка на телефон'}</h3>
       <p className="status">{device.offline === 'ready' ? <Check/> : <WifiOff/>}{states[device.offline]}</p>
+      {device.offline === 'ready' && <p className="note">Уроки, разбор и игра со Stockfish работают без интернета.</p>}
       {!device.installed && (device.canInstall
         ? <button className="primary" onClick={device.install}>Установить Chess Ninja</button>
         : <p className="note">{ios
@@ -66,7 +67,7 @@ export function SettingsSheet({ device }: { device: ReturnType<typeof usePlatfor
         <input type="file" accept=".json,application/json" onChange={e => { void load(e.target.files?.[0]); e.target.value = '' }}/>
       </label>
       {error && <p className="warning" role="alert">{error}</p>}
-      <ExportPgn name={line.name} moves={line.moves}/>
+      <div className="download-row">Ходы текущего варианта <ExportPgn name={line.name} moves={line.moves}/></div>
       <button className="danger-link" onClick={() => {
         if (confirm('Сбросить весь прогресс и текущую партию? Избранное, свои варианты и настройки останутся.')) {
           replace({ ...createProfile(), stars: p.stars, settings: p.settings, custom: p.custom })

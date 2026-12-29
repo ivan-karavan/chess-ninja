@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { byId, lessons } from '../src/library.ts'
 import {
-  createProfile, openLine, answer, reply, giveHint, dayKey, streak, due,
-  getLine, replay, importLine, restore, shouldReveal, type Profile,
+  createProfile, openLine, changeMode, answer, reply, giveHint, dayKey, streak, due,
+  getLine, recordGuidance, replay, importLine, restore, shouldReveal, type Profile,
 } from '../src/training.ts'
 
 const italian = byId.get('italian/quiet')!
@@ -40,6 +40,24 @@ test('hint never reveals an exam move and an assisted answer does not count as c
   assert.deepEqual(p.stats[italian.id].missed, [0])
 })
 
+test('switching modes preserves the position, first attempt, hints and mistakes across reload', () => {
+  const first = reply(answer(openLine(createProfile(), italian, 'practice', 4), 'Bc4', today), today)
+  const helped = giveHint(giveHint(first, 'analysis'))
+  const wrong = answer(helped, 'b4', today)
+  const exam = restore(JSON.stringify(changeMode(wrong, 'exam')))
+  assert.deepEqual(exam, { ...wrong, session: { ...wrong.session, mode: 'exam' } })
+  assert.equal(shouldReveal(exam), false)
+  assert.equal(giveHint(exam), exam)
+  assert.equal(shouldReveal(changeMode(exam, 'learn')), true)
+  assert.deepEqual(changeMode(exam, 'practice'), wrong)
+  const fixed = answer(exam, 'c3', today)
+  assert.equal(fixed.session.ply, 7)
+  assert.equal(fixed.session.answers, 2)
+  assert.equal(fixed.session.correct, 1)
+  assert.equal(fixed.session.hints, 1)
+  assert.deepEqual(fixed.stats[italian.id].missed, [6])
+})
+
 function finish(p: Profile, at: number) {
   const line = getLine(p)
   for (const move of line.moves.slice(p.session.ply)) {
@@ -50,6 +68,50 @@ function finish(p: Profile, at: number) {
   }
   return p
 }
+
+test('only independent answers earn a perfect review, regardless of the mode at completion', () => {
+  const first = answer(createProfile(), 'e4', today)
+  const legacy = { ...first, session: { ...first.session, guided: undefined } }
+  for (const p of [first, restore(JSON.stringify(legacy))]) {
+    const mixed = finish(changeMode(p, 'exam'), today)
+    assert.equal(mixed.session.correct, 8)
+    assert.equal(mixed.stats[italian.id].perfect, 0)
+    assert.equal(mixed.stats[italian.id].done, 1)
+    assert.equal(changeMode(mixed, 'practice').session.ply, italian.moves.length)
+  }
+  const practice = changeMode(createProfile(), 'practice')
+  const done = finish(changeMode(answer(practice, 'e4', today), 'exam'), today)
+  assert.equal(done.stats[italian.id].perfect, 1)
+  const line = importLine('Первый ход', '1. e4 e5', 'w')
+  const pending = answer(openLine({ ...practice, custom: [line] }, line, 'practice'), 'e4', today)
+  assert.equal(reply(changeMode(pending, 'learn'), today).stats[line.id].perfect, 1)
+})
+
+test('looking up a new answer in Learn before an exam does not earn an independent review', () => {
+  const line = byId.get('trap/smother')!
+  const practice = openLine(createProfile(), line, 'practice')
+  const preview = recordGuidance(changeMode(practice, 'learn'))
+  assert.equal(shouldReveal(preview), true)
+  const exam = changeMode(restore(JSON.stringify(preview)), 'exam')
+  assert.equal(shouldReveal(exam), false)
+  const done = finish(exam, today)
+  assert.equal(done.session.correct, 1)
+  assert.equal(done.stats[line.id].perfect, 0)
+  assert.equal(done.stats[line.id].box, 0)
+  const repeat = recordGuidance(changeMode(openLine(done, line, 'practice'), 'learn'))
+  assert.equal(shouldReveal(repeat), false)
+  assert.equal(finish(changeMode(repeat, 'exam'), today).stats[line.id].perfect, 1)
+})
+
+test('a delayed reply can reveal the first move for black after the mode switch', () => {
+  const black = openLine(createProfile(), sicilian, 'practice')
+  const waiting = changeMode(black, 'learn')
+  assert.equal(recordGuidance(waiting), waiting)
+  const shown = recordGuidance(reply(waiting, today))
+  assert.equal(shouldReveal(shown), true)
+  const exam = changeMode(shown, 'exam')
+  assert.equal(finish(exam, today).stats[sicilian.id].perfect, 0)
+})
 
 test('learning guides new branches and tests the shared prefix for either colour', () => {
   const p = createProfile()
@@ -235,6 +297,7 @@ test('corrupt backups cannot put an invalid position on the board', () => {
   assert.throws(() => restore('null'))
   assert.throws(() => restore(JSON.stringify({ ...profile, session: { ...profile.session, ply: 900 } })))
   assert.throws(() => restore(JSON.stringify({ ...profile, session: { ...profile.session, inspected: 1 } })))
+  assert.throws(() => restore(JSON.stringify({ ...profile, session: { ...profile.session, guided: 1 } })))
   const started = answer(profile, 'e4', today)
   started.stats[italian.id].studied = [99]
   assert.throws(() => restore(JSON.stringify(started)))

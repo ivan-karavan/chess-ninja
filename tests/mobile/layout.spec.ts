@@ -1,7 +1,38 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+
+async function fitsScreen(page: Page) {
+  const sizes = [[320,568],[390,664],[390,844],[480,320],[520,320],[568,320],[667,375],[768,1024],[1024,768],[1280,720]]
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    const problems = await page.evaluate(async () => {
+      await document.fonts.ready
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const dialog = document.querySelector('dialog[open]')
+      const root = dialog ?? document.documentElement
+      const issues: string[] = []
+      if (root.scrollHeight > root.clientHeight + 1) issues.push('vertical scroll')
+      if (root.scrollWidth > root.clientWidth + 1) issues.push('horizontal scroll')
+      const nav = document.querySelector('nav')!.getBoundingClientRect()
+      const bottom = !dialog && nav.top > innerHeight / 2 ? nav.top : innerHeight
+      const board = root.querySelector('.chessboard')?.getBoundingClientRect()
+      if (board && board.width < Math.min(innerWidth, innerHeight) * .55) issues.push('board too small')
+      for (const element of root.querySelectorAll('.chessboard,.training-panel,.coach,.evaluation,.actions,.game-actions,.finish-links')) {
+        const rect = element.getBoundingClientRect()
+        if (rect.bottom > bottom + 1 || rect.top < -1) issues.push(element.className + ' outside viewport')
+      }
+      const rail = root.querySelector('.notation')?.getBoundingClientRect()
+      const move = root.querySelector('.notation .active')?.getBoundingClientRect()
+      if (move && rail && (move.left < rail.left - 1 || move.top < rail.top - 1 ||
+          move.right > rail.right + 1 || move.bottom > rail.bottom + 1)) issues.push('current move clipped')
+      return issues
+    })
+    expect.soft(problems, width + '×' + height).toEqual([])
+  }
+}
 
 test('a correction and the last successful move stay readable above the phone controls', async ({ page }, info) => {
   await page.goto('/')
+  await page.getByRole('button', { name: /^Режим тренировки/ }).tap()
   await page.getByRole('button', { name: 'Практика', exact: true }).tap()
   await page.evaluate(() => document.fonts.ready)
   const square = (name: string) => page.locator('[data-square="' + name + '"]')
@@ -11,6 +42,7 @@ test('a correction and the last successful move stay readable above the phone co
     await square(to).tap()
     await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', next)
     await expect(page.getByRole('status')).toContainText('e4')
+    await fitsScreen(page)
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height })
       const bounds = await page.evaluate(() => ({
@@ -23,6 +55,84 @@ test('a correction and the last successful move stay readable above the phone co
       await page.screenshot({ path: info.outputPath('feedback-' + from + '-' + width + 'x' + height + '.png'), scale: 'css' })
     }
   }
+})
+
+test('a named alternative and both move explanations fit on a short landscape screen', async ({ page }) => {
+  await page.goto('/#openings')
+  await page.locator('.card-load').filter({ hasText: 'Защита Каро' }).tap()
+  await page.getByRole('button', { name: /Белые закрывают центр/ }).tap()
+  await page.locator('.mode-picker').tap()
+  await page.getByRole('button', { name: 'Практика', exact: true }).tap()
+  await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '1')
+  await page.setViewportSize({ width: 568, height: 320 })
+  for (const square of ['e7','e6']) await page.locator('[data-square="' + square + '"]').tap()
+  const coach = page.getByRole('status')
+  await expect(coach).toContainText('Французская защита')
+  await expect(coach).toContainText('Сыграйте c6')
+  await fitsScreen(page)
+})
+
+test('a capture at move ten stays visible after rotating a small phone', async ({ page }) => {
+  await page.goto('/#traps')
+  await page.getByRole('button', { name: /Сибирская ловушка/ }).tap()
+  for (const square of ['c6','d4']) await page.locator('[data-square="' + square + '"]').tap()
+  await expect(page.locator('.notation .active')).toHaveText('Nxd4')
+  await fitsScreen(page)
+})
+
+test('the board stays central on desktop, with modes and coaching at its sides', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  const board = page.locator('.chessboard')
+  await page.getByRole('button', { name: 'Сыграть e4' }).tap()
+  await expect(board).toHaveAttribute('data-ply', '2')
+  const area = (await board.boundingBox())!
+  const left = (await page.locator('.mode-panel').boundingBox())!
+  const right = (await page.locator('.training-panel').boundingBox())!
+  expect(Math.abs(area.x + area.width / 2 - 683)).toBeLessThan(1)
+  expect(left.x + left.width).toBeLessThan(area.x)
+  expect(right.x).toBeGreaterThan(area.x + area.width)
+  await page.getByRole('button', { name: 'Экзамен', exact: true }).tap()
+  await expect(board).toHaveAttribute('data-ply', '2')
+  await expect(page.getByRole('button', { name: 'Экзамен', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.move-arrow')).toHaveCount(0)
+})
+
+test('mode, analysis, save, game and import controls fit without page or dialog scrolling', async ({ page }) => {
+  const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  await tap('В избранное')
+  await expect(page.getByRole('button', { name: 'Убрать из избранного' })).toBeVisible()
+  await tap('Сыграть e4')
+  await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '2')
+  await page.locator('.mode-picker').tap()
+  await fitsScreen(page)
+  await tap('Закрыть')
+  await tap('Разбор')
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('[data-square="g1"]').tap()
+  await dialog.locator('[data-square="f3"]').tap()
+  await expect(dialog.locator('.notation .active')).toHaveText('Nf3')
+  await expect(page.getByText(/Глубина/)).toBeVisible({ timeout: 15000 })
+  await fitsScreen(page)
+  await tap('Сохранить вариант')
+  await fitsScreen(page)
+  await tap('Закрыть')
+  await tap('Закрыть')
+  await tap('Игра')
+  await fitsScreen(page)
+  await tap('Дебюты')
+  await tap('Загрузить партию (PGN)')
+  await fitsScreen(page)
+  const name = 'Моя партия на городском турнире '.repeat(8).trim()
+  await dialog.getByLabel('Название', { exact: true }).fill(name)
+  await dialog.getByLabel('Запись партии (PGN)').fill('1. e4 e5 2. Nf3')
+  await tap('Сохранить и начать')
+  await expect(page.locator('.cover h1')).toHaveText('Вариант №1')
+  await fitsScreen(page)
+  await tap('Мои варианты')
+  await expect(page.getByRole('dialog')).toContainText(name)
 })
 
 test('all phone views have no horizontal overflow and expose thumb controls', async ({ page }, info) => {

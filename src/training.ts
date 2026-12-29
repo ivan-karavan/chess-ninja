@@ -28,6 +28,7 @@ export interface Session {
   wrong?: string
   hint: boolean
   inspected?: boolean
+  guided?: boolean
 }
 
 export interface Duel {
@@ -91,6 +92,18 @@ export function openLine(p: Profile, line: Line, mode: Mode, start = line.start)
   return { ...p, session: session(line, mode, start) }
 }
 
+export function changeMode(p: Profile, mode: Mode): Profile {
+  if (mode === p.session.mode) return p
+  return { ...p, session: { ...p.session, mode } }
+}
+
+// Record a displayed answer, not just the mode switch. A reply can arrive
+// later, or the player may be reviewing an earlier position with no arrow.
+export function recordGuidance(p: Profile): Profile {
+  if (p.session.guided || p.session.mode !== 'learn' || !shouldReveal(p)) return p
+  return { ...p, session: { ...p.session, guided: true } }
+}
+
 export function replay(moves: string[], ply = moves.length) {
   const chess = new Chess()
   for (const move of moves.slice(0, ply)) chess.move(move, { strict: true })
@@ -130,7 +143,7 @@ export function isUserTurn(line: Line, ply: number) {
 // “Ферзь на a5” would give the answer away even with the arrow hidden.
 export function trainingName(p: Profile, line: Line) {
   const puzzle = line.kind === 'trap'
-  if (!/[a-h][1-8]|O-O/.test(line.name) && !(puzzle && p.session.mode === 'exam')) return line.name
+  if (line.kind !== 'book' && !/[a-h][1-8]|O-O/.test(line.name) && !(puzzle && p.session.mode === 'exam')) return line.name
   const group = puzzle ? traps : studyLines.get(line.course) ?? p.custom
   return (puzzle ? 'Ловушка №' : 'Вариант №') + (group.indexOf(line) + 1)
 }
@@ -182,6 +195,9 @@ function advance(p: Profile, line: Line, now: number, user: boolean, wrong?: str
   const day = dayKey(now)
   const counts = { ...(p.calendar[day] ?? zero) }
   if (first) {
+    // A change of mode, even while the last reply is pending, must not
+    // turn a guided run into an independent review or vice versa.
+    next.guided = !!s.guided || s.mode === 'learn'
     next.answers++
     entry.answers++
     counts.answers++
@@ -198,7 +214,7 @@ function advance(p: Profile, line: Line, now: number, user: boolean, wrong?: str
   if (complete) {
     entry.done++
     counts.done++
-    const clean = s.mode !== 'learn' && next.correct === next.answers
+    const clean = !next.guided && next.correct === next.answers
     if (clean) entry.perfect++
     entry.box = clean ? Math.min(entry.box + 1, intervals.length - 1) : 0
     const review = new Date(now)
@@ -235,13 +251,13 @@ export function giveHint(p: Profile, source: 'move' | 'analysis' = 'move'): Prof
   return { ...p, session: { ...s, ...help, hints: s.hints + Number(!s.inspected) } }
 }
 
-function personal(name: string, moves: string[], side: Color): Line {
+export function personal(name: string, moves: string[], side: Color): Line {
   if (!name.trim() || !['w', 'b'].includes(side) || moves.length < (side === 'w' ? 1 : 2)
     || moves.includes('--')) throw new Error('Нужны название и хотя бы один ход за выбранный цвет.')
   return {
     id: 'my/' + side + '/' + moves.join(' '), name: name.trim(), side,
     course: 'custom', kind: 'custom', eco: 'PGN', moves, notes: [], start: 0,
-    summary: 'Повторите линию по памяти или доиграйте позицию с компьютером.',
+    summary: 'Повторите ходы по памяти или сыграйте дальше с компьютером.',
   }
 }
 
@@ -277,7 +293,10 @@ export function restore(raw: string): Profile {
     && s.start <= s.ply && s.ply <= line.moves.length && s.start < line.moves.length
     && count(s.answers) && count(s.correct) && s.correct <= s.answers && count(s.errors)
     && count(s.hints) && typeof s.hint === 'boolean' && (s.wrong == null || typeof s.wrong === 'string')
-    && (s.inspected === undefined || typeof s.inspected === 'boolean'))
+    && (s.inspected === undefined || typeof s.inspected === 'boolean')
+    && (s.guided === undefined || typeof s.guided === 'boolean'))
+  // Older saves always used a single mode for the whole run.
+  if (s.answers > 0) s.guided ??= s.mode === 'learn'
   const prefs = p.settings
   validate(['sage', 'wood', 'slate'].includes(prefs.palette)
     && ['easy', 'normal', 'hard'].includes(prefs.level) && [200, 500, 900].includes(prefs.delay))

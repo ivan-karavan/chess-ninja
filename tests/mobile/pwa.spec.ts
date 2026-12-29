@@ -51,7 +51,7 @@ test('offline reopening in a new tab keeps state, fonts, analysis and a direct s
   await reopened.goto('/index.html?from=icon#openings')
   await expect(reopened.getByRole('heading', { name: 'Дебюты' })).toBeVisible()
   await reopened.goto('/?from=icon#game')
-  await expect(reopened.getByRole('heading', { name: 'Партия с ботом' })).toBeVisible()
+  await expect(reopened.getByRole('heading', { name: 'Игра с компьютером' })).toBeVisible()
   await reopened.getByRole('button', { name: 'Тренировка', exact: true }).tap()
   await expect(reopened.locator('.chessboard')).toHaveAttribute('data-ply', '2')
   expect(await reopened.evaluate(async () => {

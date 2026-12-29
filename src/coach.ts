@@ -42,7 +42,7 @@ function counterplay(board: Chess, move: Move, expected: string) {
     loss = net
     if (!takeBack) {
       const how = reply.san === expected ? '' : ' ходом ' + reply.san
-      warning = 'Соперник может взять ' + targetName[reply.captured] + how + '. Ответного взятия нет.'
+      warning = 'Соперник может взять ' + targetName[reply.captured] + how + '. Брать в ответ нечем.'
     } else {
       const gain = move.captured === 'p' && reply.piece === 'p' ? 'две пешки'
         : (move.captured ? targetName[move.captured] + ' и ' : '') + targetName[reply.piece]
@@ -74,7 +74,7 @@ export function commentary(line: Line, ply: number, move: Move) {
     }
   }
   if (san.endsWith('#')) return 'Это мат. У соперника нет защиты от шаха.'
-  if (move.isEnPassant()) return 'Взятие на проходе убирает пешку с ' + to[0] + from[1] + '. Оно возможно только сразу после её двойного хода.'
+  if (move.isEnPassant()) return 'Пешку с ' + to[0] + from[1] + ' можно взять на проходе только сейчас, сразу после её хода на два поля.'
   const board = new Chess(move.after)
   if (color === line.side && !correct) {
     if (move.promotion && /[+#]$/.test(line.moves[ply]) && !san.endsWith('+')) {
@@ -83,8 +83,8 @@ export function commentary(line: Line, ply: number, move: Move) {
     const risk = counterplay(board, move, line.moves[ply])
     if (risk) return risk
   }
-  if (move.isKingsideCastle()) return 'Короткая рокировка уводит короля на ' + to + ' и выводит ладью на f' + to[1] + '.'
-  if (move.isQueensideCastle()) return 'Длинная рокировка уводит короля на ' + to + ' и выводит ладью на d' + to[1] + '.'
+  if (move.isKingsideCastle()) return 'Короткая рокировка. Король на ' + to + ', ладья на f' + to[1] + '.'
+  if (move.isQueensideCastle()) return 'Длинная рокировка. Король на ' + to + ', ладья на d' + to[1] + '.'
   if (move.promotion) return 'Пешка превращается в ' + targetName[move.promotion] + (san.endsWith('+') ? ' с шахом.' : '.')
 
   const hits = (sq: Square) => sq !== destination && board.attackers(sq, color).includes(to)
@@ -117,7 +117,7 @@ export function commentary(line: Line, ply: number, move: Move) {
     return 'Поле ' + from + ' освобождается для короткой рокировки.'
   }
   if (piece === 'p' && destination && board.attackers(destination, color).includes(to)) {
-    return 'Пешка на ' + to + ' даёт опору для продвижения по соседней линии.'
+    return 'Пешка на ' + to + ' прикрывает соседнее поле по диагонали.'
   }
   const squares = SQUARES.filter(hits).slice(0, 2)
   return 'С поля ' + to + ' контролируем ' + squares.join(' и ') + '.'

@@ -47,8 +47,8 @@ dialog::backdrop { background: #030504b3; backdrop-filter: blur(5px) }
   position: sticky; top: 0; z-index: 3; background: var(--surface); gap: 10px;
   border-bottom: 1px solid var(--stroke); padding: 13px 0; margin-bottom: 17px;
 }
-.sheet-heading h2 { font-size: 22px }
-.sheet-heading .icon { margin-right: -8px }
+.sheet-heading h2 { flex: 1; font-size: 22px }
+.sheet-heading .icon:last-child { margin-right: -8px }
 .intro h3 { margin-bottom: 8px }
 .intro p { font-size: 15px; font-weight: 560; line-height: 1.62; color: #e6e9e5 }
 summary { line-height: 1.5; cursor: pointer; color: #ff906c; font-weight: 700; font-size: 14px; padding: 13px 0 }
@@ -76,6 +76,9 @@ summary { line-height: 1.5; cursor: pointer; color: #ff906c; font-weight: 700; f
 .personal-row { gap: 10px }
 .catalog-tools + .panel { margin-top: 22px }
 .pgn-form, .pgn-form label:not(.file) { display: flex; flex-direction: column; gap: 15px }
+.pgn-form p { font-size: 14px; overflow-wrap: anywhere }
+.pgn-form summary { padding: 6px 0 }
+.pgn-form .filters { flex-wrap: nowrap }
 .pgn-form label:not(.file) { gap: 6px; font-size: 14px; font-weight: 700 }
 .pgn-form input:not([type=file]), textarea, select {
   border-radius: 11px; border: 1px solid var(--stroke); background: var(--bg); padding: 12px; font-size: 16px; width: 100%;
@@ -106,6 +109,8 @@ textarea { resize: vertical; font-family: ui-monospace, monospace; line-height: 
 .delay select { width: auto; font-size: 15px; padding: 8px }
 .backup { display: flex; align-items: flex-start; flex-direction: column }
 .backup .note { margin-bottom: 9px }
+.download-row { display: flex; width: 100%; align-items: center; justify-content: space-between; font-size: 14px }
+.install .note + .note { margin-top: 8px }
 .danger-link { min-height: 44px; margin-top: 12px; color: #eb9689; font-size: 14px }
 .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px }
 .metrics section { padding: 20px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px }
@@ -148,16 +153,87 @@ progress::-webkit-progress-value { background: var(--accent) }
 }
 .reply-list span, .evaluation small, .game-sample small { display: block; font-size: 12px; color: var(--muted); font-weight: 580 }
 .game-sample small { margin: 1px 0 18px }
-.explorer .chessboard { width: min(100%, 46dvh, 390px); margin-inline: auto }
-.analysis-tools { min-height: 48px; margin-block: 4px }
+.analysis-sheet { max-height: calc(96dvh - var(--safe-top)) }
+.analysis-sheet .sheet-heading { padding-block: 9px; gap: 4px; margin-bottom: 12px }
+.save-line .lucide-check { color: var(--positive) }
+.analysis-board, .analysis-panel { min-width: 0 }
+.explorer .chessboard {
+  width: min(100%, 96dvh - var(--safe-top) - var(--safe-bottom) - 318px); margin-inline: auto;
+}
+.analysis-tools { min-height: 44px; margin-block: 4px }
 .analysis-tools svg { width: 19px }
 .analysis-tools .icon { width: 39px }
 .evaluation {
-  min-height: 66px; padding: 10px 12px; margin-bottom: 12px; gap: 8px; border-radius: 12px;
+  min-height: 66px; padding: 10px 12px; gap: 8px; border-radius: 12px;
   background: var(--bg); justify-content: space-between;
 }
 .evaluation b { font-size: 16px }
 .evaluation button { color: #ff916b; background: var(--orange-bg); font-size: 13px }
+.evaluation small { margin-top: 2px }
+.all-replies {
+  width: 100%; gap: 8px; justify-content: space-between; font-size: 15px; min-height: 44px; margin-top: 6px;
+}
+.all-replies span { color: var(--muted); display: inline-flex; gap: 4px; align-items: center; font-size: 13px }
+.analysis-panel .reply-list { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 }
+.analysis-panel .reply-list button { padding: 8px 4px; gap: 4px }
+@media (min-width: 760px) and (orientation: landscape),
+       (orientation: landscape) and (max-height: 520px) {
+  .analysis-sheet {
+    --diagram: min(51vw, 96dvh - var(--safe-top) - var(--safe-bottom) - 156px, 600px);
+    width: min(94vw, var(--diagram) + 398px);
+  }
+  .explorer { display: grid; grid-template-columns: var(--diagram) minmax(0, 1fr); gap: 22px }
+  .analysis-board .chessboard { width: 100% }
+  .analysis-tools { margin-bottom: 0 }
+  .analysis-panel .evaluation { flex-wrap: wrap }
+}
+@media (max-width: 380px), (max-height: 520px) {
+  .analysis-sheet .dialog-content { padding: 0 12px calc(10px + var(--safe-bottom)) }
+  .analysis-sheet .sheet-heading { padding-block: 4px; margin-bottom: 8px }
+  .analysis-sheet h2 { font-size: 18px }
+  .evaluation { padding: 8px; min-height: 58px; gap: 6px }
+  .evaluation b { font-size: 14px }
+  .evaluation small { font-size: 11px }
+  .evaluation button, .analysis-panel .reply-list button { font-size: 12px; padding: 8px 5px }
+  .explorer { gap: 12px }
+  .all-replies { margin-top: 0; min-height: 40px; font-size: 14px }
+  .analysis-tools { margin-block: 0 }
+}
+@media (max-width: 380px) and (orientation: portrait) {
+  .analysis-board .chessboard { width: min(100%, 96dvh - var(--safe-top) - var(--safe-bottom) - 262px) }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .analysis-sheet { --diagram: min(46vw, 96dvh - var(--safe-top) - var(--safe-bottom) - 120px) }
+  .explorer { row-gap: 0 }
+  .analysis-board { display: contents }
+  .analysis-tools { grid-area: 2 / 1 / 3 / -1 }
+  .analysis-panel { grid-area: 1 / 2 }
+}
+@media (max-height: 685px) {
+  .pgn-sheet .sheet-heading { padding-block: 5px; margin-bottom: 10px }
+  .pgn-sheet .dialog-content { padding: 0 16px calc(14px + var(--safe-bottom)) }
+  .pgn-form { gap: 9px }
+  .pgn-form textarea { height: 90px; padding: 9px }
+  .pgn-form .file { min-height: 36px }
+  .pgn-form .primary, .pgn-form .secondary { height: 44px }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .pgn-sheet, dialog:has(.mode-choices) { width: min(96vw, 760px); max-height: 96dvh }
+  dialog:has(.mode-choices) .dialog-content { padding: 0 12px calc(12px + var(--safe-bottom)) }
+  dialog:has(.mode-choices) .sheet-heading { padding-block: 4px; margin-bottom: 10px }
+  dialog .mode-choices { grid-template-columns: repeat(3, 1fr) }
+  dialog .mode-choices button { display: flex; flex-direction: column; justify-content: start; gap: 6px; padding: 10px }
+  dialog .mode-choices b { padding: 0 }
+  dialog .mode-choices + .note { margin-top: 8px; font-size: 13px }
+  .pgn-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 9px 16px }
+  .pgn-form > p:not(.note), .pgn-form details { grid-column: 1 / -1 }
+  .pgn-form .record { grid-area: 1 / 2 / span 2 }
+  .pgn-form .note { grid-area: 3 / 2; font-size: 12px; line-height: 1.4 }
+  .pgn-form .file { grid-area: 3 / 1 }
+  .pgn-form:has(.record) .primary { grid-column: 1 / -1 }
+  .pgn-form input:not([type=file]) { padding-block: 8px }
+  .pgn-form p { line-height: 1.35 }
+}
 @media (hover: hover) {
   .course-card:hover { background-color: var(--raised) }
   .line-row:hover b, .filters button:hover { color: var(--accent) }

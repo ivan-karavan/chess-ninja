@@ -1,11 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Color } from 'chess.js'
 import {
-  ArrowDownUp, BookOpen, Bot, ChartNoAxesColumn, ChevronLeft, ChevronRight, ChevronsLeft,
-  ChevronsRight, Crosshair, Flame, Settings, Volume2, VolumeX, X, Zap,
+  ArrowDownUp, BookOpen, Bot, ChartNoAxesColumn, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft,
+  ChevronsRight, Crosshair, Flame, GraduationCap, Settings, Volume2, VolumeX, X, Zap,
 } from 'lucide-react'
 import { pages, useApp } from './store.ts'
-import { streak } from './training.ts'
+import { changeMode, modes, streak, type Mode } from './training.ts'
 
 const nav = {
   train: { title: 'Тренировка', icon: Crosshair },
@@ -26,9 +26,38 @@ export function plural(n: number, one: string, few: string, many: string) {
   return n % 100 >= 11 && n % 100 <= 14 ? many : n % 10 === 1 ? one : n % 10 >= 2 && n % 10 <= 4 ? few : many
 }
 
+const modeIcons = { learn: BookOpen, practice: Crosshair, exam: GraduationCap }
+
+export function ModeChoices() {
+  const { p, set, show } = useApp()
+  const description = {
+    learn: p.settings.arrows
+      ? 'Новые ходы показываем стрелкой. Знакомые сыграйте сами.'
+      : 'Стрелки выключены. Чтобы увидеть ход, нажмите «Подсказка».',
+    practice: 'Подскажем по просьбе или после ошибки.',
+    exam: 'Без подсказок даже после ошибки. Разбор в конце.',
+  }
+  return <div className="mode-choices" role="group" aria-label="Режим тренировки">
+    {(Object.keys(modes) as Mode[]).map(mode => {
+      const Icon = modeIcons[mode]
+      const current = mode === p.session.mode
+      return <button key={mode} aria-pressed={current} aria-label={modes[mode]}
+        aria-description={description[mode]} onClick={() => {
+          set(profile => changeMode(profile, mode))
+          show(null)
+        }}>
+        <Icon size={20}/>
+        <span><b>{modes[mode]}</b><small>{description[mode]}</small></span>
+        {current && <Check size={18}/>}
+      </button>
+    })}
+  </div>
+}
+
 export function Header() {
-  const { p, page, go, show } = useApp()
+  const { p, page, go, show, sheet } = useApp()
   const days = streak(p)
+  const ModeIcon = modeIcons[p.session.mode]
   return <header className="top">
     <div className="bar">
       <button className="brand" onClick={() => go('train')} aria-label="Chess Ninja">
@@ -44,6 +73,10 @@ export function Header() {
         })}
       </nav>
       <div className="head-actions">
+        {page === 'train' && <button className="mode-picker" aria-haspopup="dialog" aria-expanded={sheet === 'modes'}
+          aria-label={'Режим тренировки. ' + modes[p.session.mode]} onClick={() => show('modes')}>
+          <ModeIcon size={17}/>{modes[p.session.mode]}<ChevronDown size={16}/>
+        </button>}
         <button className="streak" aria-label={'Серия тренировок, ' + days + ' ' + plural(days, 'день', 'дня', 'дней')} onClick={() => go('progress')}>
           <Flame size={20} fill="currentColor"/><b>{days}</b>
         </button>
@@ -54,20 +87,25 @@ export function Header() {
   </header>
 }
 
-export function Sheet({ title, children }: { title: string; children: ReactNode }) {
+export function Sheet({ title, children, actions, onClose, className }: {
+  title: string; children: ReactNode; actions?: ReactNode; onClose?: () => void; className?: string
+}) {
   const { show } = useApp()
   const ref = useRef<HTMLDialogElement>(null)
+  const close = onClose ?? (() => show(null))
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  return <dialog ref={ref} aria-labelledby="modal-heading" onCancel={() => show(null)}
-    onClick={e => { if (e.target === e.currentTarget) show(null) }}>
+  return <dialog ref={ref} className={className} aria-labelledby="modal-heading"
+    onCancel={e => { e.preventDefault(); close() }}
+    onClick={e => { if (e.target === e.currentTarget) close() }}>
     <div className="dialog-content">
       <div className="sheet-heading">
         <h2 id="modal-heading">{title}</h2>
-        <button className="icon" aria-label="Закрыть" onClick={() => show(null)}><X/></button>
+        {actions}
+        <button className="icon" aria-label="Закрыть" onClick={close}><X/></button>
       </div>
       {children}
     </div>
@@ -100,10 +138,16 @@ export function BoardTools({ flip, ply, live, jump, moves }: {
 export function Notation({ moves, ply, jump }: { moves: string[]; ply: number; jump: (ply: number) => void }) {
   const rail = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const bar = rail.current
-    const active = bar?.querySelector('button.active') as HTMLElement | null
-    if (active && bar) bar.scrollLeft = active.offsetLeft - bar.clientWidth / 2 + active.clientWidth / 2
-    else if (bar) bar.scrollLeft = 0
+    const bar = rail.current!
+    const active = bar.querySelector<HTMLElement>('button.active')
+    const follow = () => {
+      bar.scrollTop = active?.parentElement?.offsetTop ?? 0
+    }
+    follow()
+    const observer = new ResizeObserver(follow)
+    observer.observe(bar)
+    if (active) observer.observe(active)
+    return () => observer.disconnect()
   }, [ply])
   return <div className="notation" ref={rail} aria-label="Запись ходов">
     {moves.map((san, i) => <span className="half" key={i}>

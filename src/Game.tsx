@@ -20,7 +20,7 @@ function outcome(chess: Chess, side: Color) {
 }
 
 export function Game() {
-  const { p, set, configure, go, sheet, show } = useApp()
+  const { p, set, configure, sheet, show } = useApp()
   const { duel, settings } = p
   const [picked, pick] = useState<Color>('w')
   const [flip, setFlip] = useState(false)
@@ -85,21 +85,24 @@ export function Game() {
   return <main className="workspace game">
     <section className="cover">
       <div className="cover-meta"><Bot size={17}/> Stockfish 19</div>
-      <h1>Партия с ботом</h1>
+      <h1>Игра с компьютером</h1>
       <div className="subtitle"><Side side={side}/><span>·</span>{levels[settings.level]}</div>
+      {duel && live > 0 && <ExportPgn name="Chess Ninja — Stockfish 19" moves={duel.moves} duel={duel}/>}
     </section>
     <div className="playfield">
-      <Board chess={chess} side={flip ? opposite(side) : side} last={last} hint={hint && hint !== 'requested' ? hint : undefined}
-        onMove={submit} settings={settings} locked={!canPlay} ply={ply}/>
+      <div className="board-frame">
+        <Board chess={chess} side={flip ? opposite(side) : side} last={last} hint={hint && hint !== 'requested' ? hint : undefined}
+          onMove={submit} settings={settings} locked={!canPlay} ply={ply}/>
+      </div>
       <BoardTools flip={() => setFlip(v => !v)} ply={ply} live={live} moves={duel?.moves ?? []} jump={jump}/>
     </div>
     <section className="training-panel game-panel">
       {!duel ? <>
-        <div><h3>Цвет фигур</h3>
+        <div><h3>Цвет</h3>
           <div className="filters">{(['w', 'b'] as const).map(s =>
             <button key={s} onClick={() => pick(s)} aria-pressed={s === side}><Side side={s}/></button>)}</div>
         </div>
-        <div><h3>Уровень соперника</h3>
+        <div><h3>Уровень</h3>
           <div className="filters">{(Object.keys(levels) as Level[]).map(l =>
             <button key={l} onClick={() => configure({ level: l })} aria-pressed={settings.level === l}>{levels[l]}</button>)}</div>
         </div>
@@ -110,17 +113,16 @@ export function Game() {
         </div>
       </> : history ? <>
         <h2>Просмотр партии</h2>
-        <p>Позиция после {ply} из {live} полуходов.</p>
+        <p>{last ? 'Последний ход · ' + last.san : 'Начальная позиция'}</p>
         <button className="text-button" onClick={() => show({ analysis: duel.moves.slice(0, ply), side })}><ScanSearch/>Разбор</button>
         <button className="primary" onClick={() => jump(live)}>К текущей позиции</button>
       </> : <>
         <div className="game-info" role="status">
-          <h2>{result || (error ? 'Сбой движка' : waiting ? 'Ход компьютера…' : chess.isCheck() ? 'Шах! Ваш ход' : 'Ваш ход')}</h2>
+          <h2>{result || (error ? 'Stockfish не ответил' : waiting ? 'Ход компьютера…' : chess.isCheck() ? 'Шах! Ваш ход' : 'Ваш ход')}</h2>
           {error ? <button className="text-button" onClick={() => { failed(false); again(v => v + 1) }}>Запустить заново</button>
             : <p>{hint === 'requested' ? 'Ищу ход…' : hint ? 'Рекомендация · ' + hint.san :
               last ? 'Последний ход · ' + last.san : 'Начальная позиция'}</p>}
         </div>
-        {duel.start > 0 && <button className="text-button" onClick={() => go('train')}>Вернуться к тренировке</button>}
         <div className="game-actions">
           {!result && <div className="actions">
             <button className="secondary" disabled={!canUndo} onClick={() => {
@@ -135,7 +137,6 @@ export function Game() {
           <div className="finish-links">
             <button className="text-button" onClick={reset}><RotateCcw/>Новая игра</button>
             <button className="text-button" onClick={() => show({ analysis: duel.moves, side })}><ScanSearch/>Разбор</button>
-            {live > 0 && <ExportPgn name="Chess Ninja — Stockfish 19" moves={duel.moves} duel={duel}/>}
             {!result && <button className="icon" aria-label="Сдаться" onClick={() => {
               if (confirm('Сдаться в этой партии?')) {
                 setHint(null)

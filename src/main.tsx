@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/manrope/wght.css'
 import { Store, useController } from './store.ts'
 import { PieceSymbols } from './Pieces.tsx'
-import { Header } from './UI.tsx'
+import { Header, ModeChoices, Sheet } from './UI.tsx'
 import { Trainer } from './Trainer.tsx'
 import { AnalysisSheet } from './AnalysisSheet.tsx'
 import { Catalog, CourseSheet, PgnSheet, Traps } from './Catalog.tsx'
@@ -34,6 +34,10 @@ function App() {
     {page === 'game' && <Game/>}
     {page === 'progress' && <Progress/>}
     {sheet === 'settings' && <SettingsSheet device={device}/>}
+    {sheet === 'modes' && <Sheet title="Режим тренировки">
+      <ModeChoices/>
+      <p className="note">При смене режима позиция и счёт сохранятся.</p>
+    </Sheet>}
     {sheet === 'import' && <PgnSheet/>}
     {sheet === 'lines' && <CourseSheet id={getLine(p).course} compact/>}
     {sheet && typeof sheet === 'object' && ('course' in sheet

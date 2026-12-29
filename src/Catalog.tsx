@@ -3,7 +3,7 @@ import { Bookmark, BookOpen, Check, ChevronRight, CircleCheck, Download, FileUp,
   Search, Shuffle, Trash2, TriangleAlert, X, Zap } from 'lucide-react'
 import type { Color } from 'chess.js'
 import { byCourse, courses, studyLines, traps, type Line } from './library.ts'
-import { getLine, importLine, openLine, replay, trainingName, type Duel, type Mode } from './training.ts'
+import { getLine, importLine, openLine, personal, replay, trainingName, type Duel, type Mode } from './training.ts'
 import { download, useApp } from './store.ts'
 import { Diagram } from './Board.tsx'
 import { GameSample } from './GameSample.tsx'
@@ -40,9 +40,8 @@ function Filters({ value, select, extra }: { value: string; select: (v: string) 
   </div>
 }
 
-function startNotation(line: Line, depth = 6, from = 0) {
-  const part = line.moves.slice(from, from + depth)
-  return part.map((san, i) => (i % 2 === 0 ? (1 + (from + i) / 2) + '. ' : '') + san).join(' ')
+function notation(moves: string[]) {
+  return moves.map((san, i) => (i % 2 === 0 ? (1 + i / 2) + '. ' : '') + san).join(' ')
 }
 
 function LineRow({ line, mode, depth = 6, suffix, compact }: {
@@ -56,7 +55,7 @@ function LineRow({ line, mode, depth = 6, suffix, compact }: {
       {done ? <Check size={18}/> : <Play fill="currentColor" size={14}/>}
     </span>
     <span><b>{compact ? trainingName(p, line) : line.name}</b>
-      <small>{suffix ?? (side + ' · ' + startNotation(line, depth) + (line.moves.length > depth ? ' …' : ''))}</small>
+      <small>{suffix ?? (side + ' · ' + notation(line.moves.slice(0, depth)) + (line.moves.length > depth ? ' …' : ''))}</small>
     </span>
     <ChevronRight className="muted" size={18}/>
   </button>
@@ -76,17 +75,17 @@ export function Catalog() {
   return <main className="page">
     <div className="page-title">
       <h1>Дебюты</h1>
-      <button className="secondary small" onClick={() => show('import')}><FileUp size={18}/>Импорт PGN</button>
+      <button className="icon" aria-label="Загрузить партию (PGN)" title="Загрузить партию (PGN)"
+        aria-haspopup="dialog" onClick={() => show('import')}><FileUp size={21}/></button>
     </div>
     <div className="catalog-tools">
-      <SearchBox value={search} change={change} placeholder="Название, ECO или ходы"/>
+      <SearchBox value={search} change={change} placeholder="Название или ходы"/>
       <Filters value={filter} select={select} extra/>
     </div>
     {filter === 'custom' ? personal.length
       ? <div className="panel">{personal.map(l => <PersonalLine key={l.id} line={l}/>)}</div>
-      : <div className="empty"><BookOpen/><h2>{query ? 'Ничего не найдено' : 'Свой репертуар'}</h2>
-          <p>Добавьте партию в формате PGN, чтобы разучить её за любой цвет.</p>
-          <button className="primary" onClick={() => show('import')}>Добавить вариант</button>
+      : <div className="empty"><BookOpen/><h2>{query ? 'Ничего не найдено' : 'Мои варианты'}</h2>
+          <p>{query ? 'Проверьте название или ходы.' : 'Здесь появятся партии, которые вы загрузите или сохраните из разбора.'}</p>
         </div>
       : <div className="catalog">
         {filtered.map(c => {
@@ -98,7 +97,7 @@ export function Catalog() {
             <button className="card-load" onClick={() => show({ course: c.id })}>
               <Diagram side={c.side} moves={first.moves} ply={Math.min(8, first.moves.length)}/>
               <span className="card-text">
-                <small><Side side={c.side}/> · {c.eco}</small>
+                <small><Side side={c.side}/></small>
                 <b>{c.title}</b>
                 <span>{completed > 0 && <CircleCheck size={14}/>}
                   {completed > 0 ? completed + ' из ' : ''}{group.length} {plural(group.length, 'вариант', 'варианта', 'вариантов')}
@@ -160,7 +159,7 @@ export function CourseSheet({ id, compact = false }: { id: string; compact?: boo
     {course && (compact ? <h3>{course.title}</h3> : <div className="intro">
       <p>{course.idea}</p>
       <details>
-        <summary>План игры и опасности</summary>
+        <summary>Как играть и чего опасаться</summary>
         <div className="tip"><Lightbulb/>{course.plan}</div>
         <div className="tip caution"><TriangleAlert/>{course.danger}</div>
         <button className="text-button" onClick={() => go('openings')}>Другие дебюты<ChevronRight size={16}/></button>
@@ -170,12 +169,12 @@ export function CourseSheet({ id, compact = false }: { id: string; compact?: boo
     <div className="line-tools">
       <SearchBox value={search} change={change} placeholder="Вариант или ходы"/>
       <button className="secondary small" disabled={!selected.length} onClick={random}
-        title="Случайный вариант без подсказок" aria-label="Случайная практика"><Shuffle size={18}/></button>
+        title="Случайный вариант для практики" aria-label="Случайная практика"><Shuffle size={18}/></button>
     </div>
     {guides.length > 0 && <>
-      <h3 className="section-title">{course ? 'Пошаговые уроки' : 'Мои варианты'}</h3>
+      <h3 className="section-title">{course ? 'Уроки' : 'Мои варианты'}</h3>
       {guides.map(l => <LineRow key={l.id} line={l} mode={mode} compact={compact}
-        suffix={course ? lengthLabel(l) + ' · ' + (p.stats[l.id]?.done ? 'Пройдено' : 'С пояснениями')
+        suffix={course ? lengthLabel(l) + (p.stats[l.id]?.done ? ' · Пройдено' : '')
           : compact ? lengthLabel(l) + (l.side === 'w' ? ' · За белых' : ' · За чёрных') : undefined}/>)}
     </>}
     {related.length > 0 && !query && <details className="related">
@@ -184,7 +183,7 @@ export function CourseSheet({ id, compact = false }: { id: string; compact?: boo
     </details>}
     {book.length > 0 && <>
       <h3 className="section-title">Из базы Lichess · {book.length}</h3>
-      <p className="note">Названия вариантов сохранены на языке базы. Можно искать по ходам.</p>
+      {!compact && <p className="note">Названия на английском. Попробуйте поиск по ходам.</p>}
       {book.map(l => <LineRow key={l.id} line={l} depth={l.moves.length} mode={mode} compact={compact}
         suffix={compact ? l.eco + ' · ' + lengthLabel(l) : undefined}/>)}
     </>}
@@ -192,48 +191,60 @@ export function CourseSheet({ id, compact = false }: { id: string; compact?: boo
   </Sheet>
 }
 
-export function PgnSheet({ initial = '', color = 'w' }: { initial?: string; color?: Color }) {
+export function PgnSheet({ analysis }: {
+  analysis?: { moves: string[]; side: Color; close: (saved: boolean) => void }
+}) {
   const { set, start, p } = useApp()
   const [name, setName] = useState('')
-  const [pgn, setPgn] = useState(initial)
-  const [side, setSide] = useState<Color>(color)
+  const [pgn, setPgn] = useState('')
+  const [side, setSide] = useState<Color>(analysis?.side ?? 'w')
   const [error, fail] = useState('')
-  function add() {
+  function add(begin: boolean) {
     try {
-      const line = importLine(name, pgn, side)
+      const line = analysis ? personal(name, analysis.moves, side) : importLine(name, pgn, side)
       const prev = p.custom.find(l => l.id === line.id)
-      if (prev) { fail('Этот вариант уже есть в коллекции «Мои» под именем «' + prev.name + '».'); return }
+      if (prev) { fail('Уже сохранено в «Моих» под названием «' + prev.name + '».'); return }
       set(current => ({ ...current, custom: [line, ...current.custom] }))
-      start(line)
-    } catch { fail('Проверьте запись. Нужна одна партия из начальной позиции, включая ход за выбранный цвет.') }
+      if (begin) start(line)
+      else analysis?.close(true)
+    } catch { fail('Нужна запись с начала партии и хотя бы один ход за выбранный цвет.') }
   }
-  return <Sheet title="Свой вариант">
-    <form className="pgn-form" onSubmit={e => { e.preventDefault(); add() }}>
+  return <Sheet className="pgn-sheet" title={analysis ? 'Сохранить вариант' : 'Загрузить партию'}
+    onClose={analysis && (() => analysis.close(false))}>
+    <form className="pgn-form" onSubmit={e => { e.preventDefault(); add(!analysis) }}>
+      {analysis && <p>Сохраним ходы до этой позиции в разделе «Дебюты» → «Мои». Выберите, за кого их повторять.</p>}
       <label>Название<input value={name} onChange={e => setName(e.target.value)} required placeholder="Моя партия"/></label>
-      <div className="filters">
-        {(['w', 'b'] as const).map(s => <button key={s} type="button" onClick={() => setSide(s)} aria-pressed={s === side}><Side side={s}/></button>)}
+      <div className="filters" role="group" aria-label="За кого играть">
+        {(['w', 'b'] as const).map(s => <button key={s} type="button" onClick={() => setSide(s)}
+          disabled={s === 'b' && analysis?.moves.length === 1} aria-pressed={s === side}><Side side={s}/></button>)}
       </div>
-      <label>Нотация PGN
-        <textarea required value={pgn} onChange={e => setPgn(e.target.value)} placeholder="1. e4 e5 2. Nf3 Nc6 3. Bc4" rows={5}
-          autoCorrect="off" autoCapitalize="off" spellCheck={false}/>
-      </label>
-      <p className="note">Импортируется главная линия одной партии от начальной позиции. Комментарии и ответвления пропускаются.</p>
-      <label className="file"><FileUp size={18}/>Загрузить файл
-        <input type="file" accept=".pgn,.txt,application/x-chess-pgn,text/plain" onChange={async e => {
-          const file = e.currentTarget.files?.[0]
-          if (!file) return
-          try { setPgn(await file.text()); if (!name) setName(file.name.replace(/\.\w+$/, '')) }
-          catch { fail('Не удалось прочитать файл.') }
-        }}/>
-      </label>
+      {analysis ? <details><summary>Посмотреть ходы</summary><p>{notation(analysis.moves)}</p></details> : <>
+        <label className="record">Запись партии (PGN)
+          <textarea required value={pgn} onChange={e => setPgn(e.target.value)} placeholder="1. e4 e5 2. Nf3 Nc6 3. Bc4" rows={4}
+            autoCorrect="off" autoCapitalize="off" spellCheck={false}/>
+        </label>
+        <p className="note">Вставьте ходы с начала партии или выберите файл. Комментарии пропустим.</p>
+        <label className="file"><FileUp size={18}/>Выбрать файл
+          <input type="file" accept=".pgn,.txt,application/x-chess-pgn,text/plain" onChange={async e => {
+            const file = e.currentTarget.files?.[0]
+            if (!file) return
+            try { setPgn(await file.text()); if (!name) setName(file.name.replace(/\.\w+$/, '')) }
+            catch { fail('Не удалось прочитать файл.') }
+          }}/>
+        </label>
+      </>}
       {error && <p className="warning" role="alert">{error}</p>}
-      <button className="primary" disabled={!name.trim() || !pgn.trim()}>Сохранить и начать</button>
+      {analysis ? <>
+        <button className="primary" disabled={!name.trim()}>Сохранить</button>
+        <button className="secondary" type="button" disabled={!name.trim()} onClick={() => add(true)}>Сохранить и начать</button>
+      </> : <button className="primary" disabled={!name.trim() || !pgn.trim()}>Сохранить и начать</button>}
     </form>
   </Sheet>
 }
 
 export function ExportPgn({ moves, name, duel }: { moves: string[]; name: string; duel?: Duel }) {
-  return <button className="text-button" onClick={() => {
+  return <button className="icon export" aria-label="Скачать PGN"
+    title={duel ? 'Скачать запись партии (PGN)' : 'Скачать все ходы варианта (PGN)'} onClick={() => {
     const board = replay(moves)
     board.setHeader('Event', name.replace(/["\r\n]/g, ' '))
     if (duel) {
@@ -244,7 +255,7 @@ export function ExportPgn({ moves, name, duel }: { moves: string[]; name: string
     else if (board.isCheckmate()) board.setHeader('Result', board.turn() === 'b' ? '1-0' : '0-1')
     else if (board.isDraw()) board.setHeader('Result', '1/2-1/2')
     download('chess-ninja.pgn', 'application/x-chess-pgn', board.pgn())
-  }}><Download size={17}/>Скачать PGN</button>
+  }}><Download size={20}/></button>
 }
 
 export function Traps() {
