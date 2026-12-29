@@ -1,0 +1,273 @@
+import { useState } from 'react'
+import { Bookmark, BookOpen, Check, ChevronRight, CircleCheck, Download, FileUp, Lightbulb, Play,
+  Search, Shuffle, Trash2, TriangleAlert, X, Zap } from 'lucide-react'
+import type { Color } from 'chess.js'
+import { byCourse, courses, studyLines, traps, type Line } from './library.ts'
+import { getLine, importLine, openLine, replay, type Duel, type Mode } from './training.ts'
+import { download, useApp } from './store.ts'
+import { Diagram } from './Board.tsx'
+import { GameSample } from './GameSample.tsx'
+import { plural, Sheet, Side } from './UI.tsx'
+
+function normalize(text: string) {
+  return text.toLowerCase().replace(/ё/g, 'е').replace(/\d+\.+/g, ' ').replace(/[—–-]/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function matches(line: Line, query: string) {
+  return normalize([line.name, line.eco, ...line.moves].join(' ')).includes(query)
+}
+
+function SearchBox({ value, change, placeholder }: { value: string; change: (s: string) => void; placeholder: string }) {
+  return <div className="searchbox">
+    <Search size={19}/>
+    <input type="search" aria-label={placeholder} placeholder={placeholder} value={value}
+      onChange={e => change(e.target.value)} autoCapitalize="off" autoCorrect="off"/>
+    {value && <button className="icon" aria-label="Очистить" onClick={() => change('')}><X size={18}/></button>}
+  </div>
+}
+
+function Filters({ value, select, extra }: { value: string; select: (v: string) => void; extra?: boolean }) {
+  return <div className="filters" role="group" aria-label="Фильтр">
+    <button aria-pressed={value === 'all'} onClick={() => select('all')}>Все</button>
+    {(['w', 'b'] as const).map(s =>
+      <button key={s} aria-pressed={value === s} onClick={() => select(s)}><Side side={s}/></button>)}
+    {extra && <>
+      <button aria-label="Избранное" aria-pressed={value === 'saved'} onClick={() => select('saved')}>
+        <Bookmark size={17}/><span>Избранное</span>
+      </button>
+      <button aria-pressed={value === 'custom'} onClick={() => select('custom')}>Мои</button>
+    </>}
+  </div>
+}
+
+function startNotation(line: Line, depth = 6, from = 0) {
+  const part = line.moves.slice(from, from + depth)
+  return part.map((san, i) => (i % 2 === 0 ? (1 + (from + i) / 2) + '. ' : '') + san).join(' ')
+}
+
+function LineRow({ line, mode, depth = 6, suffix }: {
+  line: Line; mode?: Mode; depth?: number; suffix?: string
+}) {
+  const { p, start } = useApp()
+  const done = p.stats[line.id]?.done
+  const side = line.kind === 'custom' ? (line.side === 'w' ? 'Белые' : 'Чёрные') : line.eco
+  return <button className="line-row" onClick={() => start(line, mode)}>
+    <span className={'line-status' + (done ? ' done' : '')}>
+      {done ? <Check size={18}/> : <Play fill="currentColor" size={14}/>}
+    </span>
+    <span><b>{line.name}</b>
+      <small>{suffix ?? (side + ' · ' + startNotation(line, depth) + (line.moves.length > depth ? ' …' : ''))}</small>
+    </span>
+    <ChevronRight className="muted" size={18}/>
+  </button>
+}
+
+export function Catalog() {
+  const { p, show, star } = useApp()
+  const [filter, select] = useState('all')
+  const [search, change] = useState('')
+  const query = normalize(search)
+  const filtered = courses.filter(c => {
+    const fits = filter === 'all' || filter === c.side || (filter === 'saved' && p.stars.includes(c.id))
+    return fits && (!query || normalize(c.title).includes(query)
+      || studyLines.get(c.id)!.some(l => matches(l, query)))
+  })
+  const personal = p.custom.filter(l => matches(l, query))
+  return <main className="page">
+    <div className="page-title">
+      <h1>Дебюты</h1>
+      <button className="secondary small" onClick={() => show('import')}><FileUp size={18}/>Импорт PGN</button>
+    </div>
+    <div className="catalog-tools">
+      <SearchBox value={search} change={change} placeholder="Название, ECO или ходы"/>
+      <Filters value={filter} select={select} extra/>
+    </div>
+    {filter === 'custom' ? personal.length
+      ? <div className="panel">{personal.map(l => <PersonalLine key={l.id} line={l}/>)}</div>
+      : <div className="empty"><BookOpen/><h2>{query ? 'Ничего не найдено' : 'Свой репертуар'}</h2>
+          <p>Добавьте партию в формате PGN, чтобы разучить её за любой цвет.</p>
+          <button className="primary" onClick={() => show('import')}>Добавить вариант</button>
+        </div>
+      : <div className="catalog">
+        {filtered.map(c => {
+          const group = studyLines.get(c.id)!
+          const first = group[0]
+          const saved = p.stars.includes(c.id)
+          const completed = group.filter(v => p.stats[v.id]?.done).length
+          return <div className="course-card" key={c.id}>
+            <button className="card-load" onClick={() => show({ course: c.id })}>
+              <Diagram side={c.side} moves={first.moves} ply={Math.min(8, first.moves.length)}/>
+              <span className="card-text">
+                <small><Side side={c.side}/> · {c.eco}</small>
+                <b>{c.title}</b>
+                <span>{completed > 0 && <CircleCheck size={14}/>}
+                  {completed > 0 ? completed + ' из ' : ''}{group.length} {plural(group.length, 'вариант', 'варианта', 'вариантов')}
+                </span>
+              </span>
+            </button>
+            <button className={'icon bookmark' + (saved ? ' active' : '')} onClick={() => star(c.id)}
+              aria-label={(saved ? 'Убрать из избранного ' : 'В избранное ') + c.title} aria-pressed={saved}>
+              <Bookmark size={18} fill={saved ? 'currentColor' : 'none'}/>
+            </button>
+          </div>
+        })}
+      </div>}
+    {!filtered.length && filter !== 'custom' && <div className="empty">
+      {filter === 'saved' && !p.stars.length ? <><Bookmark/><h2>Пока нет избранных</h2><p>Нажмите на закладку в карточке дебюта.</p></>
+        : <><Search/><h2>Нет совпадений</h2><p>Проверьте название или попробуйте запись вида e4 e5 Nf3.</p></>}
+      <button className="secondary" onClick={() => { select('all'); change('') }}>Все дебюты</button>
+    </div>}
+  </main>
+}
+
+function PersonalLine({ line }: { line: Line }) {
+  const { p, set } = useApp()
+  function remove() {
+    if (!confirm('Удалить «' + line.name + '» и статистику этого варианта?')) return
+    const next = p.session.id === line.id ? openLine(p, studyLines.get('italian')![0], 'learn') : p
+    const stats = { ...next.stats }
+    delete stats[line.id]
+    set({ ...next, stats, custom: next.custom.filter(l => l.id !== line.id) })
+  }
+  return <div className="personal-row">
+    <LineRow line={line}/>
+    <button className="icon" aria-label={'Удалить ' + line.name} onClick={remove}><Trash2 size={18}/></button>
+  </div>
+}
+
+export function CourseSheet({ id, compact = false }: { id: string; compact?: boolean }) {
+  const { p, start, go } = useApp()
+  const [search, change] = useState('')
+  const query = normalize(search)
+  const group = studyLines.get(id) ?? p.custom
+  const course = byCourse.get(id)
+  const related = traps.filter(t => t.course === id)
+  const selected = group.filter(l => matches(l, query))
+  const guides = selected.filter(l => l.kind !== 'book')
+  const book = selected.filter(l => l.kind === 'book')
+  const mode = compact ? p.session.mode : 'learn'
+  const current = getLine(p)
+  function random() {
+    const candidates = selected.filter(l => l.id !== current.id)
+    const line = candidates[Math.floor(Math.random() * candidates.length)] ?? selected[0]
+    start(line, 'practice')
+  }
+  return <Sheet title={compact ? 'Варианты' : course?.title ?? 'Мои варианты'}>
+    {course && <div className="intro">
+      {compact && <h3>{course.title}</h3>}
+      <p>{course.idea}</p>
+      <details>
+        <summary>План игры и опасности</summary>
+        <div className="tip"><Lightbulb/>{course.plan}</div>
+        <div className="tip caution"><TriangleAlert/>{course.danger}</div>
+        <button className="text-button" onClick={() => go('openings')}>Другие дебюты<ChevronRight size={16}/></button>
+      </details>
+        <GameSample course={course}/>
+    </div>}
+    <div className="line-tools">
+      <SearchBox value={search} change={change} placeholder="Вариант или ходы"/>
+      <button className="secondary small" disabled={!selected.length} onClick={random}
+        title="Случайный вариант без подсказок" aria-label="Случайная практика"><Shuffle size={18}/></button>
+    </div>
+    {guides.length > 0 && <>
+      <h3 className="section-title">{course ? 'Пошаговые уроки' : 'Мои варианты'}</h3>
+      {guides.map(l => <LineRow key={l.id} line={l} mode={mode}
+        suffix={course ? Math.ceil(l.moves.length / 2) + ' ходов · ' + (p.stats[l.id]?.done ? 'Пройдено' : 'С пояснениями') : undefined}/>)}
+    </>}
+    {related.length > 0 && !query && <details className="related">
+      <summary>Ловушки · {related.length}</summary>
+      {related.map(l => <LineRow key={l.id} line={l} mode="practice" suffix={l.side === 'w' ? 'За белых' : 'За чёрных'}/>)}
+    </details>}
+    {book.length > 0 && <>
+      <h3 className="section-title">Из базы Lichess · {book.length}</h3>
+      <p className="note">Названия вариантов сохранены на языке базы. Можно искать по ходам.</p>
+      {book.map(l => <LineRow key={l.id} line={l} depth={l.moves.length} mode={mode}/>)}
+    </>}
+    {!selected.length && <p className="note">Нет подходящих вариантов</p>}
+  </Sheet>
+}
+
+export function PgnSheet({ initial = '', color = 'w' }: { initial?: string; color?: Color }) {
+  const { set, start, p } = useApp()
+  const [name, setName] = useState('')
+  const [pgn, setPgn] = useState(initial)
+  const [side, setSide] = useState<Color>(color)
+  const [error, fail] = useState('')
+  function add() {
+    try {
+      const line = importLine(name, pgn, side)
+      const prev = p.custom.find(l => l.id === line.id)
+      if (prev) { fail('Этот вариант уже есть в коллекции «Мои» под именем «' + prev.name + '».'); return }
+      set(current => ({ ...current, custom: [line, ...current.custom] }))
+      start(line)
+    } catch { fail('Проверьте запись. Нужна одна партия из начальной позиции, включая ход за выбранный цвет.') }
+  }
+  return <Sheet title="Свой вариант">
+    <form className="pgn-form" onSubmit={e => { e.preventDefault(); add() }}>
+      <label>Название<input value={name} onChange={e => setName(e.target.value)} required placeholder="Моя партия"/></label>
+      <div className="filters">
+        {(['w', 'b'] as const).map(s => <button key={s} type="button" onClick={() => setSide(s)} aria-pressed={s === side}><Side side={s}/></button>)}
+      </div>
+      <label>Нотация PGN
+        <textarea required value={pgn} onChange={e => setPgn(e.target.value)} placeholder="1. e4 e5 2. Nf3 Nc6 3. Bc4" rows={5}
+          autoCorrect="off" autoCapitalize="off" spellCheck={false}/>
+      </label>
+      <p className="note">Импортируется главная линия одной партии от начальной позиции. Комментарии и ответвления пропускаются.</p>
+      <label className="file"><FileUp size={18}/>Загрузить файл
+        <input type="file" accept=".pgn,.txt,application/x-chess-pgn,text/plain" onChange={async e => {
+          const file = e.currentTarget.files?.[0]
+          if (!file) return
+          try { setPgn(await file.text()); if (!name) setName(file.name.replace(/\.\w+$/, '')) }
+          catch { fail('Не удалось прочитать файл.') }
+        }}/>
+      </label>
+      {error && <p className="warning" role="alert">{error}</p>}
+      <button className="primary" disabled={!name.trim() || !pgn.trim()}>Сохранить и начать</button>
+    </form>
+  </Sheet>
+}
+
+export function ExportPgn({ moves, name, duel }: { moves: string[]; name: string; duel?: Duel }) {
+  return <button className="text-button" onClick={() => {
+    const board = replay(moves)
+    board.setHeader('Event', name.replace(/["\r\n]/g, ' '))
+    if (duel) {
+      board.setHeader('White', duel.side === 'w' ? 'Player' : 'Stockfish 19')
+      board.setHeader('Black', duel.side === 'b' ? 'Player' : 'Stockfish 19')
+    }
+    if (duel?.resigned) board.setHeader('Result', duel.side === 'w' ? '0-1' : '1-0')
+    else if (board.isCheckmate()) board.setHeader('Result', board.turn() === 'b' ? '1-0' : '0-1')
+    else if (board.isDraw()) board.setHeader('Result', '1/2-1/2')
+    download('chess-ninja.pgn', 'application/x-chess-pgn', board.pgn())
+  }}><Download size={17}/>Скачать PGN</button>
+}
+
+export function Traps() {
+  const [filter, select] = useState('all')
+  const { p, start } = useApp()
+  const group = traps.filter(l => filter === 'all' || filter === l.side)
+  const rest = group.filter(l => !p.stats[l.id]?.perfect)
+  const choose = rest.length ? rest : group
+  return <main className="page">
+    <div className="page-title">
+      <h1>Ловушки</h1>
+      <button className="secondary small" onClick={() => start(choose[Math.floor(Math.random() * choose.length)])}>
+        <Shuffle size={18}/>Случайная
+      </button>
+    </div>
+    <Filters value={filter} select={select}/>
+    <div className="catalog trap-list">
+      {group.map(l => {
+        const n = Math.ceil((l.moves.length - l.start) / 2)
+        return <button className="card-load course-card" key={l.id} onClick={() => start(l)}>
+          <Diagram side={l.side} moves={l.moves} ply={l.start}/>
+          <span className="card-text">
+            <small><Side side={l.side}/> · {n} {plural(n, 'ход', 'хода', 'ходов')}</small>
+            <b>{l.name}</b>
+            <span>{p.stats[l.id]?.done ? <CircleCheck size={15}/> : <Zap size={14}/>}{byCourse.get(l.course)?.title}</span>
+          </span>
+        </button>
+      })}
+    </div>
+  </main>
+}

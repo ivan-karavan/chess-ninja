@@ -1,0 +1,38 @@
+{
+  "name": "chess-ninja",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "predev": "node scripts/assets.mjs",
+    "dev": "vite",
+    "prepare:book": "node scripts/book.mjs",
+    "prebuild": "node scripts/assets.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build && node scripts/offline.mjs",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.ts",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.2.5",
+    "chess.js": "1.4.0",
+    "lucide-react": "^0.563.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24.2.0",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "chess-openings-graph": "0.1.0",
+    "sharp": "^0.34.5",
+    "stockfish": "19.0.2",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.1"
+  }
+}

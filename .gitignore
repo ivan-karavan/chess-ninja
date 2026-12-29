@@ -1,0 +1,12 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+artifacts/
+public/engine/
+public/credits.txt
+public/*.png
+.superpowers/
+.DS_Store
+*.local
+*.log
