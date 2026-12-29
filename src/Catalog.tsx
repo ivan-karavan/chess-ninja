@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Bookmark, BookOpen, Check, ChevronRight, CircleCheck, Download, FileUp, Lightbulb, Play,
+import { Bookmark, BookOpen, Check, ChevronRight, CircleCheck, Download, FileUp, Info, Lightbulb, Play,
   Search, Shuffle, Trash2, TriangleAlert, X, Zap } from 'lucide-react'
 import type { Color } from 'chess.js'
-import { byCourse, courses, studyLines, traps, type Line } from './library.ts'
-import { getLine, importLine, openLine, personal, replay, trainingName, type Duel, type Mode } from './training.ts'
+import { byCourse, courses, coversEco, studyLines, traps, type Line } from './library.ts'
+import { completed, getLine, importLine, openLine, personal, replay, shouldReveal, trainingName, type Duel, type Mode } from './training.ts'
 import { download, useApp } from './store.ts'
 import { Diagram } from './Board.tsx'
 import { GameSample } from './GameSample.tsx'
@@ -14,7 +14,8 @@ function normalize(text: string) {
 }
 
 function matches(line: Line, query: string) {
-  return normalize([line.name, line.eco, ...line.moves].join(' ')).includes(query)
+  if (line.kind === 'lesson' && /^[a-e]\d\d$/.test(query)) return coversEco(line, query.toUpperCase())
+  return normalize([line.name, line.eco, ...line.moves, line.guide?.goal, line.guide?.approach].join(' ')).includes(query)
 }
 
 function SearchBox({ value, change, placeholder }: { value: string; change: (s: string) => void; placeholder: string }) {
@@ -40,25 +41,63 @@ function Filters({ value, select, extra }: { value: string; select: (v: string) 
   </div>
 }
 
-function notation(moves: string[]) {
-  return moves.map((san, i) => (i % 2 === 0 ? (1 + i / 2) + '. ' : '') + san).join(' ')
+function notation(moves: string[], start = 0) {
+  return moves.map((san, i) => {
+    const ply = start + i
+    const number = Math.floor(ply / 2) + 1
+    return (ply % 2 === 0 ? number + '. ' : i === 0 ? number + '… ' : '') + san
+  }).join(' ')
 }
 
-function LineRow({ line, mode, depth = 6, suffix, compact }: {
-  line: Line; mode?: Mode; depth?: number; suffix?: string; compact?: boolean
+export function PositionPlan({ line, close }: { line: Line; close: () => void }) {
+  const { show } = useApp()
+  const { guide, defence } = line
+  const from = defence?.from ?? line.moves.length
+  const moves = defence?.moves ?? guide?.continuation
+  const action = defence ? 'Разобрать защиту' : 'Разобрать пример'
+  return <div className="position-plan">
+    {guide && <><h3>Оценка позиции</h3><p>{guide.assessment}</p></>}
+    {guide && <h3>{moves?.length ? 'Как играть дальше' : 'Что решило партию'}</h3>}
+    <p>{line.summary}</p>
+    {defence && <><h3>Как защититься</h3><p>{defence.text}</p></>}
+    {!!moves?.length && <button className="example" aria-label={action} onClick={() => {
+      close()
+      show({ analysis: [...line.moves.slice(0, from), ...moves], side: line.side, from })
+    }}>
+      <span><small>{action}</small>{notation(moves, from)}</span>
+      <ChevronRight size={18}/>
+    </button>}
+  </div>
+}
+
+function LineRow({ line, mode, suffix, compact, preview }: {
+  line: Line; mode?: Mode; suffix?: string; compact?: boolean; preview?: () => void
 }) {
   const { p, start } = useApp()
-  const done = p.stats[line.id]?.done
+  const done = completed(p, line)
   const side = line.kind === 'custom' ? (line.side === 'w' ? 'Белые' : 'Чёрные') : line.eco
-  return <button className="line-row" onClick={() => start(line, mode)}>
+  const guide = line.guide
+  const row = <button className="line-row" onClick={() => start(line, mode)}>
     <span className={'line-status' + (done ? ' done' : '')}>
       {done ? <Check size={18}/> : <Play fill="currentColor" size={14}/>}
     </span>
     <span><b>{compact ? trainingName(p, line) : line.name}</b>
-      <small>{suffix ?? (side + ' · ' + notation(line.moves.slice(0, depth)) + (line.moves.length > depth ? ' …' : ''))}</small>
+      {preview && <span className="line-goal">{guide?.goal}</span>}
+      <small>
+        {guide && <><span className="approach" data-approach={guide.approach}>
+          {guide.approach === 'Основа' ? 'Начните здесь' : guide.approach}
+        </span> · </>}
+        {suffix ?? (side + ' · ' + notation(line.moves.slice(0, 6)) + (line.moves.length > 6 ? ' …' : ''))}
+      </small>
     </span>
-    <ChevronRight className="muted" size={18}/>
+    {!preview && <ChevronRight className="muted" size={18}/>}
   </button>
+  if (!guide) return row
+  return <div className="lesson-row">
+    {row}
+    {preview && <button className="icon" aria-label="План варианта" aria-description={line.name}
+      aria-haspopup="dialog" title="Оценка и план игры" onClick={preview}><Info size={19}/></button>}
+  </div>
 }
 
 export function Catalog() {
@@ -92,15 +131,15 @@ export function Catalog() {
           const group = studyLines.get(c.id)!
           const first = group[0]
           const saved = p.stars.includes(c.id)
-          const completed = group.filter(v => p.stats[v.id]?.done).length
+          const count = group.filter(v => completed(p, v)).length
           return <div className="course-card" key={c.id}>
             <button className="card-load" onClick={() => show({ course: c.id })}>
               <Diagram side={c.side} moves={first.moves} ply={Math.min(8, first.moves.length)}/>
               <span className="card-text">
                 <small><Side side={c.side}/></small>
                 <b>{c.title}</b>
-                <span>{completed > 0 && <CircleCheck size={14}/>}
-                  {completed > 0 ? completed + ' из ' : ''}{group.length} {plural(group.length, 'вариант', 'варианта', 'вариантов')}
+                <span>{count > 0 && <CircleCheck size={14}/>}
+                  {count > 0 ? count + ' из ' : ''}{group.length} {plural(group.length, 'вариант', 'варианта', 'вариантов')}
                 </span>
               </span>
             </button>
@@ -136,16 +175,16 @@ function PersonalLine({ line }: { line: Line }) {
 
 export function CourseSheet({ id, compact = false }: { id: string; compact?: boolean }) {
   const { p, start, go } = useApp()
+  const [preview, setPreview] = useState<Line>()
   const [search, change] = useState('')
   const query = normalize(search)
   const group = studyLines.get(id) ?? p.custom
   const course = byCourse.get(id)
   const related = traps.filter(t => t.course === id)
   const selected = group.filter(l => matches(l, query))
-  const guides = selected.filter(l => l.kind !== 'book')
-  const book = selected.filter(l => l.kind === 'book')
   const mode = compact ? p.session.mode : 'learn'
   const current = getLine(p)
+  const showPlans = !compact || p.session.ply === current.moves.length || (mode === 'learn' && shouldReveal(p))
   function lengthLabel(line: Line) {
     const n = Math.ceil(line.moves.length / 2)
     return n + ' ' + plural(n, 'ход', 'хода', 'ходов')
@@ -154,6 +193,14 @@ export function CourseSheet({ id, compact = false }: { id: string; compact?: boo
     const candidates = selected.filter(l => l.id !== current.id)
     const line = candidates[Math.floor(Math.random() * candidates.length)] ?? selected[0]
     start(line, 'practice')
+  }
+  if (preview) {
+    const close = () => setPreview(undefined)
+    return <Sheet key="preview" title={preview.name} onClose={close}>
+      <p>{preview.guide?.goal}</p>
+      <PositionPlan line={preview} close={close}/>
+      <button className="primary start-lesson" onClick={() => start(preview, mode)}><Play size={16}/>Начать урок</button>
+    </Sheet>
   }
   return <Sheet title={compact ? 'Варианты' : course?.title ?? 'Мои варианты'}>
     {course && (compact ? <h3>{course.title}</h3> : <div className="intro">
@@ -171,22 +218,17 @@ export function CourseSheet({ id, compact = false }: { id: string; compact?: boo
       <button className="secondary small" disabled={!selected.length} onClick={random}
         title="Случайный вариант для практики" aria-label="Случайная практика"><Shuffle size={18}/></button>
     </div>
-    {guides.length > 0 && <>
+    {selected.length > 0 && <>
       <h3 className="section-title">{course ? 'Уроки' : 'Мои варианты'}</h3>
-      {guides.map(l => <LineRow key={l.id} line={l} mode={mode} compact={compact}
-        suffix={course ? lengthLabel(l) + (p.stats[l.id]?.done ? ' · Пройдено' : '')
+      {selected.map(l => <LineRow key={l.id} line={l} mode={mode} compact={compact}
+        preview={l.guide && showPlans ? () => setPreview(l) : undefined}
+        suffix={course ? lengthLabel(l) + (completed(p, l) ? ' · Пройдено' : '')
           : compact ? lengthLabel(l) + (l.side === 'w' ? ' · За белых' : ' · За чёрных') : undefined}/>)}
     </>}
     {related.length > 0 && !query && <details className="related">
       <summary>Ловушки · {related.length}</summary>
       {related.map(l => <LineRow key={l.id} line={l} mode="practice" compact={compact} suffix={l.side === 'w' ? 'За белых' : 'За чёрных'}/>)}
     </details>}
-    {book.length > 0 && <>
-      <h3 className="section-title">Из базы Lichess · {book.length}</h3>
-      {!compact && <p className="note">Названия на английском. Попробуйте поиск по ходам.</p>}
-      {book.map(l => <LineRow key={l.id} line={l} depth={l.moves.length} mode={mode} compact={compact}
-        suffix={compact ? l.eco + ' · ' + lengthLabel(l) : undefined}/>)}
-    </>}
     {!selected.length && <p className="note">Нет подходящих вариантов</p>}
   </Sheet>
 }

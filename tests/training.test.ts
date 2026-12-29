@@ -3,7 +3,7 @@ import test from 'node:test'
 import { byId, lessons } from '../src/library.ts'
 import {
   createProfile, openLine, changeMode, answer, reply, giveHint, dayKey, streak, due,
-  getLine, recordGuidance, replay, importLine, restore, shouldReveal, type Profile,
+  completed, getLine, recordGuidance, replay, importLine, restore, shouldReveal, trainingName, type Profile,
 } from '../src/training.ts'
 
 const italian = byId.get('italian/quiet')!
@@ -74,7 +74,7 @@ test('only independent answers earn a perfect review, regardless of the mode at 
   const legacy = { ...first, session: { ...first.session, guided: undefined } }
   for (const p of [first, restore(JSON.stringify(legacy))]) {
     const mixed = finish(changeMode(p, 'exam'), today)
-    assert.equal(mixed.session.correct, 8)
+    assert.equal(mixed.session.correct, 12)
     assert.equal(mixed.stats[italian.id].perfect, 0)
     assert.equal(mixed.stats[italian.id].done, 1)
     assert.equal(changeMode(mixed, 'practice').session.ply, italian.moves.length)
@@ -169,6 +169,61 @@ test('a restart remembers only the prefix actually reached, even after reloading
   assert.equal(shouldReveal(openLine(partial, italian, 'learn')), true)
 })
 
+test('old book sessions return to a lesson in the same course without losing history or queuing raw lines', () => {
+  const old = byId.get('italian:e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4')!
+  const played = finish(openLine(createProfile(), old, 'learn'), today)
+  const loaded = restore(JSON.stringify(played))
+  assert.equal(getLine(loaded).kind, 'lesson')
+  assert.equal(getLine(loaded).course, 'italian')
+  assert.deepEqual(loaded.calendar, played.calendar)
+  assert.deepEqual(loaded.stats, played.stats)
+  assert.deepEqual(due(loaded, today), [])
+  assert.deepEqual(restore(JSON.stringify(loaded)), loaded)
+})
+
+test('a completed old lesson still teaches the new moves after the original finish', () => {
+  const p = createProfile()
+  p.session.ply = 15
+  p.session.answers = p.session.correct = 8
+  p.stats[italian.id] = {
+    answers: 8, correct: 8, done: 1, perfect: 0, last: today, box: 0, next: today, missed: [],
+    studied: [0, 2, 4, 6, 8, 10, 12, 14],
+  }
+  const loaded = restore(JSON.stringify(p))
+  assert.equal(completed(loaded, italian), false)
+  assert.equal(shouldReveal(openLine(loaded, italian, 'learn', 14)), false)
+  const next = reply(loaded, today)
+  assert.equal(next.session.ply, 16)
+  assert.equal(shouldReveal(next), true)
+  const done = finish(next, today)
+  assert.equal(done.stats[italian.id].done, 2)
+  assert.equal(completed(restore(JSON.stringify(done)), italian), true)
+  assert.equal(shouldReveal(openLine(done, italian, 'learn', 16)), false)
+})
+
+test('pre-study-history backups remember exactly the original white and black moves', () => {
+  for (const [line, last] of [[italian, 14], [sicilian, 13]] as const) {
+    const p = createProfile()
+    // Older versions saved totals across multiple attempts, including partial ones.
+    p.stats[line.id] = { answers: 22, correct: 20, done: 2, perfect: 1, last: today, box: 1, next: today, missed: [] }
+    const loaded = restore(JSON.stringify(p))
+    for (let ply = last; ply >= 0; ply -= 2) {
+      assert.equal(shouldReveal(openLine(loaded, line, 'learn', ply)), false, line.id + ' ' + ply)
+    }
+    assert.equal(shouldReveal(openLine(loaded, line, 'learn', last + 2)), true)
+    assert.equal(completed(loaded, line), false)
+    assert.equal(loaded.stats[line.id].perfect, 1)
+  }
+})
+
+test('recall titles conceal special moves as well as coordinates', () => {
+  for (const id of ['london/h-file', 'french/queenside', 'scotch/potter', 'danish/en-passant', 'scandi/queen-d8']) {
+    const line = byId.get(id)!
+    const profile = openLine(createProfile(), line, 'exam')
+    assert.match(trainingName(profile, line), /^Вариант №\d+$/, id)
+  }
+})
+
 test('a puzzle remembers moves from the critical position without marking the setup as studied', () => {
   const trap = byId.get('trap/stafford')!
   const p = openLine(createProfile(), trap, 'learn')
@@ -208,8 +263,8 @@ test('for black the computer starts, never earns points, and the final reply can
   const p = openLine(createProfile(), sicilian, 'practice')
   assert.equal(answer(p, 'e4', today), p)
   const done = finish(p, today)
-  assert.equal(done.session.correct, 7)
-  assert.deepEqual(done.calendar[dayKey(today)], { answers: 7, correct: 7, done: 1 })
+  assert.equal(done.session.correct, 12)
+  assert.deepEqual(done.calendar[dayKey(today)], { answers: 12, correct: 12, done: 1 })
   assert.equal(done.stats[sicilian.id].done, 1)
   assert.equal(reply(done, today), done)
   assert.equal(answer(done, 'e5', today), done)
@@ -238,7 +293,7 @@ test('a late retry does not move the original failed attempt to a different day'
 })
 
 test('starting in the middle grants no credit for the skipped moves', () => {
-  const done = finish(openLine(createProfile(), italian, 'practice', 14), today)
+  const done = finish(openLine(createProfile(), italian, 'practice', italian.moves.length - 1), today)
   assert.equal(done.session.correct, 1)
   assert.equal(done.stats[italian.id].perfect, 0)
   assert.equal(done.stats[italian.id].done, 0)

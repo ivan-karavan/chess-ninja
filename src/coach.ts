@@ -18,6 +18,9 @@ export function identify(line: Line, ply: number, san: string) {
   const alternatives = lessons.filter(l => l.side === line.side && matches(line, ply, san, l))
   const siblings = alternatives.filter(l => l.course === line.course)
   if (siblings.length === 1) return siblings[0].name
+  // An accepted and a declined gambit have the same name until the reply.
+  const branch = siblings[0]?.name.split(' · ')[0]
+  if (branch && siblings.every(l => l.name.split(' · ')[0] === branch)) return branch
   const ids = new Set(alternatives.map(l => l.course))
   if (ids.size === 1 && !siblings.length) return byCourse.get(alternatives[0].course)?.title
 }

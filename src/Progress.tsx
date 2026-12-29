@@ -1,5 +1,5 @@
 import { CalendarDays, CheckCheck, ChevronRight, Crosshair, Flame, History, RotateCcw, Target } from 'lucide-react'
-import { dayKey, due, findLine, streak, type Profile } from './training.ts'
+import { completed, dayKey, due, findLine, streak, trainingHistory, type Profile } from './training.ts'
 import { useApp } from './store.ts'
 import { byCourse, lessons, traps, type Line } from './library.ts'
 import { plural } from './UI.tsx'
@@ -47,12 +47,12 @@ export function Progress() {
   const days = streak(p)
   const queue = due(p)
   const missed = queue.filter(l => p.stats[l.id].missed.length)
-  const done = (list: Line[]) => list.filter(l => p.stats[l.id]?.done).length
+  const done = (list: Line[]) => list.filter(l => completed(p, l)).length
   const records = Object.values(p.calendar)
   const answers = records.reduce((n, d) => n + d.answers, 0)
   const correct = records.reduce((n, d) => n + d.correct, 0)
   const attempts = records.reduce((n, d) => n + d.done, 0)
-  const latest = Object.entries(p.stats).sort(([, a], [, b]) => b.last - a.last).slice(0, 5)
+  const latest = trainingHistory(p).sort(([, a], [, b]) => b.last - a.last).slice(0, 5)
   return <main className="page progress-page">
     <div className="page-title"><h1>Прогресс</h1></div>
     <div className="metrics">

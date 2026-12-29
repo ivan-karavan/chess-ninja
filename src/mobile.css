@@ -121,6 +121,7 @@
   .finish-head h2, .game-info h2 { font-size: 18px }
   .finish-head button { margin-left: auto; white-space: nowrap }
   .finish p, .game-info p { font-size: 14px }
+  .finish-plan { min-height: 30px }
   .game-panel { padding: 14px 15px }
   .game-info h2 { margin-bottom: 4px }
   .game-panel h3 { font-size: 14px; margin: 0 }
@@ -156,6 +157,11 @@
   .panel { padding: 17px }
   .panel h2 { font-size: 18px }
   .week > div > div { width: 23px; height: 75px }
+}
+@media (max-height: 865px) and (max-width: 880px), (max-height: 680px),
+       (max-width: 880px) and (orientation: portrait) and (min-width: 581px) {
+  .finish .assessment { display: none }
+  .finish-plan { min-height: 28px; font-size: 13px }
 }
 @media (max-width: 540px) {
   dialog { width: 100%; margin: auto auto 0; max-height: calc(96dvh - var(--safe-top)); border-radius: 22px 22px 0 0 }
@@ -363,7 +369,7 @@
 }
 @media (max-width: 370px) and (max-height: 620px),
        (max-width: 600px) and (max-height: 360px) {
-  .finish .coach h3, .finish .coach p { display: inline; font-size: 13px }
-  .finish .coach h3 { margin-right: 6px }
+  .finish .coach h3, .finish .coach p { font-size: 13px }
+  .finish-plan { font-size: 12px; min-height: 24px }
   .finish .coach > div { line-height: 1.15 }
 }

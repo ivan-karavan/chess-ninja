@@ -1,4 +1,5 @@
 import { Chess, type Color } from 'chess.js'
+import { originalLength } from './data/legacy.ts'
 import { byCourse, byId, lessons, studyLines, traps, type Line } from './library.ts'
 
 export const modes = { learn: 'Обучение', practice: 'Практика', exam: 'Экзамен' } as const
@@ -41,6 +42,7 @@ export interface Duel {
 export interface Counts { answers: number; correct: number; done: number }
 export interface Result extends Counts {
   perfect: number
+  completedPly?: number
   studied?: number[]
   missed: number[]
   last: number
@@ -128,8 +130,23 @@ export function streak(p: Profile, now = Date.now()) {
   return n
 }
 
+function completedLength(p: Profile, line: Line) {
+  const result = p.stats[line.id]
+  if (!result?.done) return 0
+  if (line.kind !== 'lesson') return line.moves.length
+  return result.completedPly ?? originalLength[line.id] ?? 0
+}
+
+export function completed(p: Profile, line: Line) {
+  return completedLength(p, line) === line.moves.length
+}
+
+export function trainingHistory(p: Profile) {
+  return Object.entries(p.stats).filter(([id]) => byId.get(id)?.kind !== 'book')
+}
+
 export function due(p: Profile, now = Date.now()) {
-  return Object.entries(p.stats)
+  return trainingHistory(p)
     .filter(([, r]) => r.missed.length > 0 || (r.done > 0 && r.next <= now))
     .sort(([, a], [, b]) => b.missed.length - a.missed.length || a.next - b.next)
     .map(([id]) => findLine(p, id)!)
@@ -143,7 +160,8 @@ export function isUserTurn(line: Line, ply: number) {
 // “Ферзь на a5” would give the answer away even with the arrow hidden.
 export function trainingName(p: Profile, line: Line) {
   const puzzle = line.kind === 'trap'
-  if (line.kind !== 'book' && !/[a-h][1-8]|O-O/.test(line.name) && !(puzzle && p.session.mode === 'exam')) return line.name
+  const givesAnswer = /[a-h][1-8]|O-O|рокировк|на проходе/i.test(line.name)
+  if (line.kind !== 'book' && !givesAnswer && !(puzzle && p.session.mode === 'exam')) return line.name
   const group = puzzle ? traps : studyLines.get(line.course) ?? p.custom
   return (puzzle ? 'Ловушка №' : 'Вариант №') + (group.indexOf(line) + 1)
 }
@@ -155,13 +173,14 @@ export function shouldReveal(p: Profile) {
   const line = getLine(p)
   if (s.mode === 'exam' || !isUserTurn(line, s.ply)) return false
   if (s.wrong || s.hint) return true
-  const known = (id: string) => p.stats[id]?.studied?.includes(s.ply) || (s.ply >= line.start && p.stats[id]?.done)
-  if (s.mode !== 'learn' || !p.settings.arrows || known(line.id)) return false
+  const known = (l: Line) => p.stats[l.id]?.studied?.includes(s.ply)
+    || (s.ply >= l.start && s.ply < completedLength(p, l))
+  if (s.mode !== 'learn' || !p.settings.arrows || known(line)) return false
   if (line.kind === 'trap') return true
   const group = studyLines.get(line.course) ?? p.custom
   const index = line.kind === 'custom' ? 0 : group.indexOf(line)
   const prefix = line.moves.slice(0, s.ply + 1)
-  return !group.some((other, i) => (i < index || known(other.id))
+  return !group.some((other, i) => (i < index || known(other))
     && other.side === line.side && prefix.every((san, j) => other.moves[j] === san))
 }
 
@@ -213,6 +232,7 @@ function advance(p: Profile, line: Line, now: number, user: boolean, wrong?: str
 
   if (complete) {
     entry.done++
+    if (line.kind === 'lesson') entry.completedPly = next.ply
     counts.done++
     const clean = !next.guided && next.correct === next.answers
     if (clean) entry.perfect++
@@ -307,6 +327,7 @@ export function restore(raw: string): Profile {
   for (const [id, r] of Object.entries(p.stats)) {
     const record = findLine(p, id)
     validate(record && validCounts(r) && count(r.perfect) && r.perfect <= r.done && count(r.box)
+      && (r.completedPly === undefined || (count(r.completedPly) && r.completedPly <= record.moves.length))
       && (r.studied === undefined || (Array.isArray(r.studied) && r.studied.every(i => count(i) && isUserTurn(record, i))))
       && r.box < intervals.length && count(r.last) && count(r.next)
       && Array.isArray(r.missed) && r.missed.every(i => count(i) && isUserTurn(record, i)))
@@ -319,6 +340,13 @@ export function restore(raw: string): Profile {
     validate(validSide(d.side) && count(d.start) && Array.isArray(d.moves) && d.start <= d.moves.length
       && typeof d.resigned === 'boolean' && d.moves.every(m => typeof m === 'string' && m !== '--'))
     d.moves = replay(d.moves).history()
+  }
+  // Keep the historical scores and calendar. Resume training in a curated
+  // lesson, preferring the same opening branch when the book order fits.
+  if (line.kind === 'book') {
+    const course = studyLines.get(line.course)!
+    const match = course.find(l => line.moves.every((san, i) => l.moves[i] === san))
+    return openLine(p, match ?? course[0], s.mode)
   }
   return p
 }

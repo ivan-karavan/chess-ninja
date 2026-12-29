@@ -1,0 +1,27 @@
+// The original v1 profiles counted attempts, but didn't save which plies were
+// studied. Each of these lessons now continues after its former final move.
+export const originalLength: Record<string, number> = {
+  'italian/quiet': 15, 'italian/evans': 15, 'italian/two-knights': 15,
+  'sicilian/najdorf': 14, 'sicilian/dragon': 16,
+  'ruy-lopez/closed': 15, 'ruy-lopez/exchange': 13,
+  'caro/advance': 14, 'caro/classic': 14,
+  'london/classic': 15, 'london/queen': 13,
+  'french/advance': 14, 'french/winawer': 14,
+  'scotch/classic': 13, 'scotch/mieses': 15,
+  'scandi/queen': 14, 'scandi/modern': 18,
+  'vienna-gambit/accepted': 13, 'vienna-gambit/counter': 13,
+  'indian/classical': 16, 'indian/samisch': 16,
+  'fegatello/liver': 15, 'fegatello/polerio': 15,
+  'stafford/bishop': 14, 'stafford/defence': 16,
+  'english/reverse': 13, 'english/symmetry': 13,
+  'albin/modern': 18, 'albin/spassky': 14,
+  'qga/main': 13, 'qga/wide': 11,
+  'englund/main': 16, 'englund/charlick': 14,
+  'qgd/orthodox': 13, 'qgd/exchange': 13,
+  'traxler/knight': 14, 'traxler/bishop': 14,
+  'ponziani/advance': 13, 'ponziani/pin': 13,
+  'vienna-counter/breyer': 14, 'vienna-counter/pin': 14,
+  'vienna/bishop': 11, 'vienna/mieses': 13,
+  'danish/accepted': 17, 'danish/one-pawn': 13,
+  'kings-gambit/kieseritzky': 13, 'kings-gambit/declined': 15,
+}

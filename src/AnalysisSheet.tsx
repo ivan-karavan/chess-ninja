@@ -16,10 +16,10 @@ function label(score: Score) {
   return value + (score.cp === 0 ? ' · Равно' : score.cp > 0 ? ' · Лучше белым' : ' · Лучше чёрным')
 }
 
-export function AnalysisSheet({ initial, side }: { initial: string[]; side: Color }) {
+export function AnalysisSheet({ initial, side, from = initial.length }: { initial: string[]; side: Color; from?: number }) {
   const { p } = useApp()
   const [moves, setMoves] = useState(initial)
-  const [ply, jump] = useState(initial.length)
+  const [ply, jump] = useState(from)
   const [view, flip] = useState(side)
   const [panel, setPanel] = useState<'save' | 'moves' | null>(null)
   const [saved, setSaved] = useState<string[]>()
@@ -32,7 +32,7 @@ export function AnalysisSheet({ initial, side }: { initial: string[]; side: Colo
   const result = evaluation?.position === position ? evaluation : undefined
   const end = chess.isGameOver()
   const advance = (san: string) => {
-    setMoves([...prefix, san])
+    if (moves[ply] !== san) setMoves([...prefix, san])
     jump(ply + 1)
   }
 
@@ -59,7 +59,7 @@ export function AnalysisSheet({ initial, side }: { initial: string[]; side: Colo
     advance(o.san)
   }}>{o.san} · <span>{o.count}</span></button>)
   if (panel === 'moves') return <Sheet title="Ходы из дебютов" onClose={() => setPanel(null)}>
-    <p className="note">Число рядом с ходом показывает, в скольких вариантах он встречается.</p>
+    <p className="note">Число показывает, в скольких линиях справочника и уроков есть этот ход. Это не оценка хода и не частота в партиях.</p>
     <div className="reply-list">{continuations}</div>
   </Sheet>
 
@@ -74,7 +74,7 @@ export function AnalysisSheet({ initial, side }: { initial: string[]; side: Colo
           settings={p.settings} onMove={m => advance(m.san)} hint={result?.move}/>
         <div className="analysis-tools">
           <button className="icon" aria-label="Сменить сторону" onClick={() => flip(opposite(view))}><ArrowDownUp/></button>
-          <button className="icon" aria-label="Исходная позиция" onClick={() => { setMoves(initial); jump(initial.length) }}><RotateCcw/></button>
+          <button className="icon" aria-label="Исходная позиция" onClick={() => { setMoves(initial); jump(from) }}><RotateCcw/></button>
           <Notation moves={moves} ply={ply} jump={jump}/>
           <button className="icon" aria-label="Назад" disabled={ply === 0} onClick={() => jump(ply - 1)}><ChevronLeft/></button>
           <button className="icon" aria-label="Вперёд" disabled={ply === moves.length} onClick={() => jump(ply + 1)}><ChevronRight/></button>
@@ -89,7 +89,11 @@ export function AnalysisSheet({ initial, side }: { initial: string[]; side: Colo
                 <button onClick={() => advance(result.move!.san)}>Лучший ход · {result.move.san}</button>
               </> : <span>Stockfish не ответил. Вы можете ходить сами.</span>}
         </div>
-        {options.length > 0 && !end && <>
+        {from < initial.length && moves === initial && ply >= from && ply < moves.length
+          ? <button className="all-replies" onClick={() => jump(ply + 1)}>
+            Пример продолжения <span>{moves[ply]}<ChevronRight size={16}/></span>
+          </button>
+          : options.length > 0 && !end && <>
           <button className="all-replies" onClick={() => setPanel('moves')} aria-haspopup="dialog">
             Ходы из дебютов <span>Все · {options.length}<ChevronRight size={16}/></span>
           </button>

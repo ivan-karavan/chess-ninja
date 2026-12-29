@@ -73,6 +73,23 @@ summary { line-height: 1.5; cursor: pointer; color: #ff906c; font-weight: 700; f
 }
 .line-status svg { max-width: 19px }
 .line-status.done { color: var(--positive); background: #293829 }
+.lesson-row { display: flex; align-items: center; border-bottom: 1px solid #ffffff0f }
+.lesson-row .line-row { min-width: 0; border-bottom: 0; padding-block: 15px }
+.lesson-row .icon { margin-right: -7px; color: var(--muted) }
+.line-goal { font-size: 13px; font-weight: 520; line-height: 1.48; color: #cdd3ce }
+.approach { font-weight: 750; color: #e5c28a }
+.approach:is([data-approach="Основа"], [data-approach="Надёжно"]) { color: var(--positive) }
+.approach[data-approach="Рискованно"] { color: #ff9777 }
+.approach[data-approach="Ошибка соперника"] { color: #a7c7f5 }
+.position-plan h3 { margin: 18px 0 5px; font-size: 16px }
+.position-plan p { color: #d3dad4; line-height: 1.52; font-size: 15px }
+.position-plan .example {
+  display: flex; width: 100%; gap: 12px; justify-content: space-between; text-align: left;
+  background: var(--raised); padding: 14px; border-radius: 12px; margin-top: 16px; font-size: 15px;
+}
+.example small { display: block; margin-bottom: 5px; font-size: 13px; color: #ff9a79 }
+.example svg { color: var(--accent) }
+.start-lesson { width: 100%; margin-top: 18px }
 .personal-row { gap: 10px }
 .catalog-tools + .panel { margin-top: 22px }
 .pgn-form, .pgn-form label:not(.file) { display: flex; flex-direction: column; gap: 15px }

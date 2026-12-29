@@ -1,4 +1,5 @@
 import type { Color } from 'chess.js'
+import type { Guide } from './data/course.ts'
 import { white } from './data/white.ts'
 import { black } from './data/black.ts'
 import { tactics } from './data/tactics.ts'
@@ -16,9 +17,10 @@ export interface Line {
   moves: string[]
   notes: string[]
   summary: string
+  guide?: Guide
   start: number
   task?: string
-  defence?: string
+  defence?: { text: string; from: number; moves: string[] }
   mate?: boolean
 }
 
@@ -29,7 +31,9 @@ export const lessons: Line[] = courses.flatMap(c => c.lessons.map(l => ({
 })))
 export const traps: Line[] = tactics.map(t => ({ ...t, eco: byCourse.get(t.course)!.eco }))
 
-const known = new Set(lessons.map(l => l.course + ':' + l.moves.join(' ')))
+// Keep even exact book matches addressable by their old keys for saved profiles.
+// The analysis explorer de-duplicates complete move orders across sources.
+const known = new Set<string>()
 const variations: Line[] = []
 for (const [family, eco, name, san] of book) {
   const ids = family === 'vienna-gambit' && san.startsWith('e4 e5 Nc3 Nf6 f4 ')
@@ -48,5 +52,17 @@ for (const [family, eco, name, san] of book) {
 
 export const lines = [...lessons, ...variations, ...traps]
 export const byId = new Map(lines.map(l => [l.id, l]))
-export const studyLines = new Map(courses.map(c =>
-  [c.id, lines.filter(l => l.course === c.id && l.kind !== 'trap')]))
+export const studyLines = new Map(courses.map(c => [c.id, lessons.filter(l => l.course === c.id)]))
+
+// A lesson can pass through several ECO positions in the reference book.
+export function coversEco(line: Line, code: string) {
+  if (line.eco === code) return true
+  if (line.kind !== 'lesson') return false
+  let key = line.course + ':'
+  for (const move of line.moves) {
+    key += move
+    if (byId.get(key)?.eco === code) return true
+    key += ' '
+  }
+  return false
+}

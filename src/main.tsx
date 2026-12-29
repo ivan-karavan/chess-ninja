@@ -41,7 +41,7 @@ function App() {
     {sheet === 'import' && <PgnSheet/>}
     {sheet === 'lines' && <CourseSheet id={getLine(p).course} compact/>}
     {sheet && typeof sheet === 'object' && ('course' in sheet
-      ? <CourseSheet id={sheet.course}/> : <AnalysisSheet initial={sheet.analysis} side={sheet.side}/>)}
+      ? <CourseSheet id={sheet.course}/> : <AnalysisSheet initial={sheet.analysis} side={sheet.side} from={sheet.from}/>)}
   </Store>
 }
 

@@ -185,11 +185,18 @@ a, .text-button, .file { color: var(--accent) }
 .training-panel .actions { flex-direction: column-reverse }
 .actions button { flex: 1 1 0; min-width: 0; padding-inline: 8px; width: 100%; gap: 7px }
 .actions .primary { flex-grow: 1.38 }
-.finish { gap: 14px }
+.finish { gap: 12px }
 .finish-head { gap: 9px; color: var(--positive); flex-wrap: wrap }
 .finish-head h2, .game-info h2 { font-size: 20px }
 .finish-head button { gap: 6px; color: #ebece9; font-size: 14px; min-height: 36px }
 .finish p, .game-info p, .game-panel > p { font-size: 15px; color: #c4c9c5 }
+.finish .coach-icon { display: none }
+.finish .coach > div { width: 100% }
+.finish .coach h3 { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px }
+.finish .coach h3 span { margin-top: 0 }
+.finish-plan { color: #ff9977; min-height: 34px; font-size: 14px; gap: 2px }
+.finish .assessment { border-top: 1px solid var(--stroke); padding-top: 10px }
+.finish .position-plan { margin-top: 12px }
 .finish dialog p + p { margin-top: 12px }
 .finish-links { flex-wrap: wrap; justify-content: space-between; gap: 8px }
 .finish-links button { gap: 7px; min-height: 40px; font-size: 14px; color: #d5dad6 }

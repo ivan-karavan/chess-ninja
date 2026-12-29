@@ -3,6 +3,7 @@ import { Bookmark, Bot, Check, ChevronDown, ChevronRight, CircleCheck, History, 
   Play, RotateCcw, ScanSearch, Zap } from 'lucide-react'
 import type { Move } from 'chess.js'
 import { Board } from './Board.tsx'
+import { PositionPlan } from './Catalog.tsx'
 import { commentary, identify } from './coach.ts'
 import { names } from './Pieces.tsx'
 import { BoardTools, ModeChoices, Sheet, Side, opposite } from './UI.tsx'
@@ -44,7 +45,7 @@ function Cover({ line }: { line: Line }) {
   </section>
 }
 
-function Coach({ title, text, tone = '', next }: { title: string; text: string; tone?: string; next?: string }) {
+function Coach({ title, text, tone = '', next }: { title: string; text: string; tone?: string; next?: ReactNode }) {
   return <div className={'coach ' + tone} role="status" aria-live="polite">
     <span className="coach-icon">
       {tone === 'review' ? <History size={22}/> : tone === 'success' ? <Check/> :
@@ -74,7 +75,7 @@ function instruction(move: Move) {
     + (move.promotion ? ' · ' + names[move.promotion] : '')
 }
 
-function Finish({ line, children }: { line: Line; children: ReactNode }) {
+function Finish({ line, children }: { line: Line; children: (plan?: ReactNode) => ReactNode }) {
   const { p, start, set, go, show } = useApp()
   const [details, setDetails] = useState(false)
   const { session: s } = p
@@ -96,11 +97,14 @@ function Finish({ line, children }: { line: Line; children: ReactNode }) {
         {s.correct} из {s.answers}<Info size={17}/>
       </button>
     </div>
-    {children}
+    {children((line.guide || line.defence) && <button className="finish-plan" onClick={() => setDetails(true)} aria-haspopup="dialog">
+      {line.defence ? 'Как защититься' : line.guide?.continuation.length ? 'Как играть дальше' : 'Что решило партию'}
+      <ChevronRight size={16}/>
+    </button>)}
+    {line.guide && <p className="assessment">{line.guide.assessment}</p>}
     {details && <Sheet title="Итоги тренировки" onClose={() => setDetails(false)}>
       <p><strong>{s.correct} из {s.answers} с первой попытки</strong></p>
-      <p>{line.summary}</p>
-      {line.defence && <><h3 className="section-title">Как защититься</h3><p>{line.defence}</p></>}
+      <PositionPlan line={line} close={() => setDetails(false)}/>
     </Sheet>}
     <div className="finish-links">
       <button onClick={() => start(line, s.mode)}><RotateCcw/>Ещё раз</button>
@@ -171,7 +175,7 @@ export function Trainer() {
     else set(giveHint)
   }
 
-  function instructions() {
+  function instructions(plan?: ReactNode) {
     if (!live) {
       return <Coach tone="review" title={last ? 'Просмотр · ' + last.san : 'Начальная позиция'}
         text={last ? commentary(line, ply - 1, last) : 'Листайте ходы стрелками под доской.'}/>
@@ -188,7 +192,7 @@ export function Trainer() {
       return <Coach title={instruction(expected)} text={commentary(line, ply, expected)}/>
     }
     if (own) {
-      const next = complete ? undefined : !user ? 'Ход соперника' : reveal && expected ? instruction(expected) : turn
+      const next = complete ? plan : !user ? 'Ход соперника' : reveal && expected ? instruction(expected) : turn
       return <Coach tone="success" title={'Верно · ' + own.san} text={commentary(line, ownPly, own)} next={next}/>
     }
     if (!user) return <Coach title="Ход белых" text="Вы играете за чёрных."/>
@@ -213,7 +217,7 @@ export function Trainer() {
       <BoardTools flip={() => setFlip(v => !v)} ply={ply} live={s.ply} moves={line.moves.slice(0, s.ply)} jump={jump}/>
     </div>
     <section className="training-panel">
-      {complete && live ? <Finish line={line}>{instructions()}</Finish> :
+      {complete && live ? <Finish line={line}>{instructions}</Finish> :
         <div className="lesson-body">
           <div className="step-header">
             <strong>Ход {step} <span>из {turns}</span></strong>
