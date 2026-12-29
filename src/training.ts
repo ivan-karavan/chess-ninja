@@ -1,5 +1,5 @@
 import { Chess, type Color } from 'chess.js'
-import { byCourse, byId, lessons, type Line } from './library.ts'
+import { byCourse, byId, lessons, studyLines, traps, type Line } from './library.ts'
 
 export const modes = { learn: 'Обучение', practice: 'Практика', exam: 'Экзамен' } as const
 export type Mode = keyof typeof modes
@@ -27,6 +27,7 @@ export interface Session {
   hints: number
   wrong?: string
   hint: boolean
+  inspected?: boolean
 }
 
 export interface Duel {
@@ -39,6 +40,7 @@ export interface Duel {
 export interface Counts { answers: number; correct: number; done: number }
 export interface Result extends Counts {
   perfect: number
+  studied?: number[]
   missed: number[]
   last: number
   box: number
@@ -124,6 +126,32 @@ export function isUserTurn(line: Line, ply: number) {
   return ply < line.moves.length && line.side === (ply % 2 ? 'b' : 'w')
 }
 
+// Keep descriptive titles in the catalogue. On the board, a name like
+// “Ферзь на a5” would give the answer away even with the arrow hidden.
+export function trainingName(p: Profile, line: Line) {
+  const puzzle = line.kind === 'trap'
+  if (!/[a-h][1-8]|O-O/.test(line.name) && !(puzzle && p.session.mode === 'exam')) return line.name
+  const group = puzzle ? traps : studyLines.get(line.course) ?? p.custom
+  return (puzzle ? 'Ловушка №' : 'Вариант №') + (group.indexOf(line) + 1)
+}
+
+// Compare the whole move order, including the answer. A different reply by
+// the opponent can change the point of an otherwise identical move.
+export function shouldReveal(p: Profile) {
+  const s = p.session
+  const line = getLine(p)
+  if (s.mode === 'exam' || !isUserTurn(line, s.ply)) return false
+  if (s.wrong || s.hint) return true
+  const known = (id: string) => p.stats[id]?.studied?.includes(s.ply) || (s.ply >= line.start && p.stats[id]?.done)
+  if (s.mode !== 'learn' || !p.settings.arrows || known(line.id)) return false
+  if (line.kind === 'trap') return true
+  const group = studyLines.get(line.course) ?? p.custom
+  const index = line.kind === 'custom' ? 0 : group.indexOf(line)
+  const prefix = line.moves.slice(0, s.ply + 1)
+  return !group.some((other, i) => (i < index || known(other.id))
+    && other.side === line.side && prefix.every((san, j) => other.moves[j] === san))
+}
+
 function progress(p: Profile, now: number): Result {
   const saved = p.stats[p.session.id]
   return saved ? { ...saved, last: now }
@@ -139,21 +167,25 @@ function advance(p: Profile, line: Line, now: number, user: boolean, wrong?: str
   } else {
     next.ply++
     next.hint = false
+    delete next.inspected
     delete next.wrong
   }
   // Charge the first attempt to the day it was played, even if a retry
   // happens after restarting the app or crossing midnight.
   const first = user && !s.wrong
   const complete = next.ply === line.moves.length && s.start <= line.start
-  if (!first && !complete) return { ...p, session: next }
+  // An exam miss is scored immediately, but the answer is still unknown.
+  const studied = user && (!wrong || s.mode !== 'exam') && !p.stats[line.id]?.studied?.includes(s.ply)
+  if (!first && !complete && !studied) return { ...p, session: next }
   const entry = progress(p, now)
+  if (studied) entry.studied = [...(entry.studied ?? []), s.ply]
   const day = dayKey(now)
   const counts = { ...(p.calendar[day] ?? zero) }
   if (first) {
     next.answers++
     entry.answers++
     counts.answers++
-    if (!wrong && !s.hint) {
+    if (!wrong && !s.hint && !s.inspected) {
       next.correct++
       entry.correct++
       counts.correct++
@@ -175,7 +207,7 @@ function advance(p: Profile, line: Line, now: number, user: boolean, wrong?: str
   }
   return {
     ...p, session: next, stats: { ...p.stats, [line.id]: entry },
-    calendar: { ...p.calendar, [day]: counts },
+    calendar: first || complete ? { ...p.calendar, [day]: counts } : p.calendar,
   }
 }
 
@@ -195,10 +227,12 @@ export function reply(p: Profile, now: number): Profile {
   return advance(p, line, now, false)
 }
 
-export function giveHint(p: Profile): Profile {
+export function giveHint(p: Profile, source: 'move' | 'analysis' = 'move'): Profile {
   const s = p.session
   if (s.mode === 'exam' || s.hint || !isUserTurn(getLine(p), s.ply)) return p
-  return { ...p, session: { ...s, hint: true, hints: s.hints + 1 } }
+  if (source === 'analysis' && s.inspected) return p
+  const help = source === 'analysis' ? { inspected: true } : { hint: true }
+  return { ...p, session: { ...s, ...help, hints: s.hints + Number(!s.inspected) } }
 }
 
 function personal(name: string, moves: string[], side: Color): Line {
@@ -242,7 +276,8 @@ export function restore(raw: string): Profile {
   validate(line && Object.hasOwn(modes, s.mode) && count(s.ply) && count(s.start)
     && s.start <= s.ply && s.ply <= line.moves.length && s.start < line.moves.length
     && count(s.answers) && count(s.correct) && s.correct <= s.answers && count(s.errors)
-    && count(s.hints) && typeof s.hint === 'boolean' && (s.wrong == null || typeof s.wrong === 'string'))
+    && count(s.hints) && typeof s.hint === 'boolean' && (s.wrong == null || typeof s.wrong === 'string')
+    && (s.inspected === undefined || typeof s.inspected === 'boolean'))
   const prefs = p.settings
   validate(['sage', 'wood', 'slate'].includes(prefs.palette)
     && ['easy', 'normal', 'hard'].includes(prefs.level) && [200, 500, 900].includes(prefs.delay))
@@ -253,6 +288,7 @@ export function restore(raw: string): Profile {
   for (const [id, r] of Object.entries(p.stats)) {
     const record = findLine(p, id)
     validate(record && validCounts(r) && count(r.perfect) && r.perfect <= r.done && count(r.box)
+      && (r.studied === undefined || (Array.isArray(r.studied) && r.studied.every(i => count(i) && isUserTurn(record, i))))
       && r.box < intervals.length && count(r.last) && count(r.next)
       && Array.isArray(r.missed) && r.missed.every(i => count(i) && isUserTurn(record, i)))
   }

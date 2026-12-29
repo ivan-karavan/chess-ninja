@@ -3,7 +3,7 @@ import { Bookmark, BookOpen, Check, ChevronRight, CircleCheck, Download, FileUp,
   Search, Shuffle, Trash2, TriangleAlert, X, Zap } from 'lucide-react'
 import type { Color } from 'chess.js'
 import { byCourse, courses, studyLines, traps, type Line } from './library.ts'
-import { getLine, importLine, openLine, replay, type Duel, type Mode } from './training.ts'
+import { getLine, importLine, openLine, replay, trainingName, type Duel, type Mode } from './training.ts'
 import { download, useApp } from './store.ts'
 import { Diagram } from './Board.tsx'
 import { GameSample } from './GameSample.tsx'
@@ -45,8 +45,8 @@ function startNotation(line: Line, depth = 6, from = 0) {
   return part.map((san, i) => (i % 2 === 0 ? (1 + (from + i) / 2) + '. ' : '') + san).join(' ')
 }
 
-function LineRow({ line, mode, depth = 6, suffix }: {
-  line: Line; mode?: Mode; depth?: number; suffix?: string
+function LineRow({ line, mode, depth = 6, suffix, compact }: {
+  line: Line; mode?: Mode; depth?: number; suffix?: string; compact?: boolean
 }) {
   const { p, start } = useApp()
   const done = p.stats[line.id]?.done
@@ -55,7 +55,7 @@ function LineRow({ line, mode, depth = 6, suffix }: {
     <span className={'line-status' + (done ? ' done' : '')}>
       {done ? <Check size={18}/> : <Play fill="currentColor" size={14}/>}
     </span>
-    <span><b>{line.name}</b>
+    <span><b>{compact ? trainingName(p, line) : line.name}</b>
       <small>{suffix ?? (side + ' · ' + startNotation(line, depth) + (line.moves.length > depth ? ' …' : ''))}</small>
     </span>
     <ChevronRight className="muted" size={18}/>
@@ -147,14 +147,17 @@ export function CourseSheet({ id, compact = false }: { id: string; compact?: boo
   const book = selected.filter(l => l.kind === 'book')
   const mode = compact ? p.session.mode : 'learn'
   const current = getLine(p)
+  function lengthLabel(line: Line) {
+    const n = Math.ceil(line.moves.length / 2)
+    return n + ' ' + plural(n, 'ход', 'хода', 'ходов')
+  }
   function random() {
     const candidates = selected.filter(l => l.id !== current.id)
     const line = candidates[Math.floor(Math.random() * candidates.length)] ?? selected[0]
     start(line, 'practice')
   }
   return <Sheet title={compact ? 'Варианты' : course?.title ?? 'Мои варианты'}>
-    {course && <div className="intro">
-      {compact && <h3>{course.title}</h3>}
+    {course && (compact ? <h3>{course.title}</h3> : <div className="intro">
       <p>{course.idea}</p>
       <details>
         <summary>План игры и опасности</summary>
@@ -162,8 +165,8 @@ export function CourseSheet({ id, compact = false }: { id: string; compact?: boo
         <div className="tip caution"><TriangleAlert/>{course.danger}</div>
         <button className="text-button" onClick={() => go('openings')}>Другие дебюты<ChevronRight size={16}/></button>
       </details>
-        <GameSample course={course}/>
-    </div>}
+      <GameSample course={course}/>
+    </div>)}
     <div className="line-tools">
       <SearchBox value={search} change={change} placeholder="Вариант или ходы"/>
       <button className="secondary small" disabled={!selected.length} onClick={random}
@@ -171,17 +174,19 @@ export function CourseSheet({ id, compact = false }: { id: string; compact?: boo
     </div>
     {guides.length > 0 && <>
       <h3 className="section-title">{course ? 'Пошаговые уроки' : 'Мои варианты'}</h3>
-      {guides.map(l => <LineRow key={l.id} line={l} mode={mode}
-        suffix={course ? Math.ceil(l.moves.length / 2) + ' ходов · ' + (p.stats[l.id]?.done ? 'Пройдено' : 'С пояснениями') : undefined}/>)}
+      {guides.map(l => <LineRow key={l.id} line={l} mode={mode} compact={compact}
+        suffix={course ? lengthLabel(l) + ' · ' + (p.stats[l.id]?.done ? 'Пройдено' : 'С пояснениями')
+          : compact ? lengthLabel(l) + (l.side === 'w' ? ' · За белых' : ' · За чёрных') : undefined}/>)}
     </>}
     {related.length > 0 && !query && <details className="related">
       <summary>Ловушки · {related.length}</summary>
-      {related.map(l => <LineRow key={l.id} line={l} mode="practice" suffix={l.side === 'w' ? 'За белых' : 'За чёрных'}/>)}
+      {related.map(l => <LineRow key={l.id} line={l} mode="practice" compact={compact} suffix={l.side === 'w' ? 'За белых' : 'За чёрных'}/>)}
     </details>}
     {book.length > 0 && <>
       <h3 className="section-title">Из базы Lichess · {book.length}</h3>
       <p className="note">Названия вариантов сохранены на языке базы. Можно искать по ходам.</p>
-      {book.map(l => <LineRow key={l.id} line={l} depth={l.moves.length} mode={mode}/>)}
+      {book.map(l => <LineRow key={l.id} line={l} depth={l.moves.length} mode={mode} compact={compact}
+        suffix={compact ? l.eco + ' · ' + lengthLabel(l) : undefined}/>)}
     </>}
     {!selected.length && <p className="note">Нет подходящих вариантов</p>}
   </Sheet>

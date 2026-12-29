@@ -33,7 +33,7 @@ test('a scoped upgrade preserves progress and replaces only this app cache', asy
     const url = 'http://127.0.0.1:' + address.port + '/chess/'
     await page.goto(url)
     await page.evaluate(async () => { await navigator.serviceWorker.ready })
-    await page.getByRole('button', { name: 'Показать ход', exact: true }).tap()
+    await page.getByRole('button', { name: 'Сыграть e4', exact: true }).tap()
     await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '2')
     const scoped = await page.evaluate(async () => {
       await caches.open('chess-ninja:elsewhere:keep')

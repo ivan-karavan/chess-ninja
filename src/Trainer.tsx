@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BookOpen, Bookmark, Bot, Check, ChevronDown, ChevronRight, CircleCheck, Crosshair, ScanSearch,
   GraduationCap, History, Lightbulb, ListTree, Play, RotateCcw, Target, Zap } from 'lucide-react'
 import type { Move } from 'chess.js'
@@ -7,7 +7,7 @@ import { commentary, identify } from './coach.ts'
 import { BoardTools, Side, opposite } from './UI.tsx'
 import { byCourse, studyLines, traps, type Line } from './library.ts'
 import { feedback, useApp } from './store.ts'
-import { answer, getLine, giveHint, isUserTurn, modes, replay, reply, type Mode } from './training.ts'
+import { answer, getLine, giveHint, isUserTurn, modes, replay, reply, shouldReveal, trainingName, type Mode } from './training.ts'
 
 const modeIcons = { learn: BookOpen, practice: Crosshair, exam: GraduationCap }
 
@@ -15,16 +15,21 @@ function Cover({ line }: { line: Line }) {
   const { p, show, go, star } = useApp()
   const course = byCourse.get(line.course)
   const isTrap = line.kind === 'trap'
+  const active = p.session.ply < line.moves.length
+  const name = active ? trainingName(p, line) : line.name
   const favorite = p.stars.includes(line.course)
-  const title = isTrap || !course ? line.name : course.title
-  const subtitle = isTrap ? course!.title : !course ? 'Мой вариант' : line.kind === 'book' ? line.eco + ' · ' + line.name : line.name
+  const title = isTrap || !course ? name : course.title
+  const subtitle = isTrap ? course!.title : !course ? 'Мой вариант' : line.kind === 'book' ? line.eco + ' · ' + name : name
   return <section className="cover">
     <div className="cover-meta">
       {isTrap ? <span className="trap-tag"><Zap size={14}/> Ловушка</span> : <span>{line.eco}</span>}
       <span className="separator"/><Side side={line.side}/>
     </div>
     <h1 className={title.length > 23 ? 'long' : ''}>
-      <button onClick={() => course ? show({ course: course.id }) : go('openings')}>{title}</button>
+      <button onClick={() => {
+        if (active && !shouldReveal(p)) return isTrap ? go('traps') : show('lines')
+        return course ? show({ course: course.id }) : go('openings')
+      }}>{title}</button>
     </h1>
     <button className="subtitle" onClick={() => isTrap ? go('traps') : show('lines')}>
       <span>{subtitle}</span><ChevronDown size={16}/>
@@ -36,28 +41,30 @@ function Cover({ line }: { line: Line }) {
   </section>
 }
 
-function Coach({ title, text, tone = '' }: { title: string; text: string; tone?: string }) {
+function Coach({ title, text, tone = '', next }: { title: string; text: string; tone?: string; next?: string }) {
   return <div className={'coach ' + tone} role="status" aria-live="polite">
     <span className="coach-icon">
       {tone === 'review' ? <History size={22}/> : tone === 'success' ? <Check/> :
         <img src="./ninja.svg" width="38" height="38" alt=""/>}
     </span>
     <div>
-      <h3>{title}</h3>
-      <p>{text.split(/\b((?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8]|O-O(?:-O)?)(?:[+#])?)/g)
-        .map((part, i) => i % 2 ? <b key={i}>{part}</b> : part)}</p>
+      <h3>{title}{next && <span>{next}</span>}</h3>
+      {text.split('\n').map((row, i) => <p key={i}>
+        {row.split(/\b((?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)(?:[+#])?)/g)
+          .map((part, j) => j % 2 ? <b key={j}>{part}</b> : part)}
+      </p>)}
     </div>
   </div>
 }
 
-function prompt(line: Line, ply: number, move: Move, mode: Mode) {
-  if (mode === 'learn') return commentary(line, ply, move)
+function prompt(line: Line, ply: number, mode: Mode) {
   if (mode === 'exam') return 'Вспомните продолжение без подсказок. Засчитывается первая попытка.'
   if (line.task && ply === line.start) return line.task
-  return line.kind === 'trap' ? 'Найдите продолжение комбинации.' : 'Как продолжить выбранный вариант?'
+  if (line.kind === 'trap') return 'Найдите продолжение комбинации.'
+  return 'Сыграйте по памяти. После ошибки появится подсказка.'
 }
 
-function Finish({ line }: { line: Line }) {
+function Finish({ line, children }: { line: Line; children: ReactNode }) {
   const { p, start, set, go, show } = useApp()
   const { session: s } = p
   const group = line.kind === 'trap' ? traps : studyLines.get(line.course) ?? p.custom
@@ -74,6 +81,7 @@ function Finish({ line }: { line: Line }) {
   return <div className="finish">
     <div className="finish-head"><CircleCheck size={26}/><h2>{title}</h2></div>
     <strong>{s.correct} из {s.answers} с первой попытки</strong>
+    {children}
     <p>{line.summary}</p>
     {line.defence && <p><b>Как защититься. </b>{line.defence}</p>}
     <div className="finish-links">
@@ -104,12 +112,15 @@ export function Trainer() {
   const turns = played(line.moves.length) - played(s.start)
   const step = Math.max(1, Math.min(turns, played(ply) - played(s.start) + Number(isUserTurn(line, ply))))
   const chess = useMemo(() => replay(line.moves, ply), [line, ply])
-  const last = useMemo(() => chess.history({ verbose: true }).at(-1), [chess])
+  const history = useMemo(() => chess.history({ verbose: true }), [chess])
+  const last = history.at(-1)
+  const ownPly = ply - (last?.color === line.side ? 1 : 2)
+  const own = ownPly >= s.start ? history[ownPly] : undefined
   const legal = useMemo(() => chess.moves({ verbose: true }), [chess])
   const expected = legal.find(m => m.san === line.moves[ply])
   const wrong = legal.find(m => m.san === s.wrong)
-  const guided = s.mode === 'learn' && settings.arrows
-  const reveal = live && user && (guided || s.hint)
+  const reveal = live && shouldReveal(p)
+  const arrow = reveal && (s.mode !== 'learn' || settings.arrows)
   const jump = (i: number) => setCursor(i >= s.ply ? null : Math.max(0, i))
 
   useEffect(() => {
@@ -132,7 +143,7 @@ export function Trainer() {
 
   const hint = () => {
     if (!user || !expected || s.mode === 'exam') return
-    if (s.hint || guided) submit(expected, true)
+    if (reveal) submit(expected, true)
     else set(giveHint)
   }
 
@@ -141,23 +152,29 @@ export function Trainer() {
       return <Coach tone="review" title={last ? 'Просмотр · ' + last.san : 'Начальная позиция'}
         text={last ? commentary(line, ply - 1, last) : 'Перемещайтесь по записи под доской. Для продолжения вернитесь к текущему ходу.'}/>
     }
-    if (!user || !expected) return <Coach tone="success" title={ply ? 'Верно!' : 'Ход соперника'} text="Соперник делает ход…"/>
-    if (s.hint) return <Coach title={'Подсказка · ' + expected.san}
-      text={commentary(line, ply, expected)}/>
-    if (wrong) {
+    if (wrong && expected) {
       const alternative = identify(line, ply, wrong.san)
-      return <Coach tone="mistake" title="Другой вариант"
-        text={alternative ? wrong.san + ' встречается в дебюте «' + alternative + '». Здесь нужен другой ход.'
-          : wrong.san + ' можно сыграть. В этой линии другой ход. Попробуйте ещё раз.'}/>
+      const tried = wrong.san + (alternative ? ' · ' + alternative : '') + '. ' + commentary(line, ply, wrong)
+      const correction = reveal ? '\nЗдесь ' + expected.san + '. ' + commentary(line, ply, expected) : ''
+      return <Coach tone="mistake" title="Другой вариант" text={tried + correction}/>
     }
-    return <Coach title={chess.isCheck() ? 'Шах! Ваш ход' : 'Ваш ход'} text={prompt(line, ply, expected, s.mode)}/>
+    const turn = chess.isCheck() ? 'Шах! Ваш ход' : 'Ваш ход'
+    if (reveal && expected && (s.hint || !own)) {
+      return <Coach title={(s.hint ? 'Подсказка' : turn) + ' · ' + expected.san} text={commentary(line, ply, expected)}/>
+    }
+    if (own) {
+      const next = complete ? undefined : !user ? 'Ход соперника' : reveal && expected ? 'Сыграйте ' + expected.san : turn
+      return <Coach tone="success" title={'Верно · ' + own.san} text={commentary(line, ownPly, own)} next={next}/>
+    }
+    if (!user) return <Coach title="Ход соперника" text="Соперник делает ход…"/>
+    return <Coach title={turn} text={prompt(line, ply, s.mode)}/>
   }
 
   const initial = s.start === 0 || !line.start
   return <main className="workspace">
     <Cover line={line}/>
     <div className="playfield">
-      <Board chess={chess} last={last} hint={reveal ? expected : undefined} wrong={live ? wrong : undefined}
+      <Board chess={chess} last={last} hint={arrow ? expected : undefined} wrong={live ? wrong : undefined}
         locked={!user || !live || complete} side={flip ? opposite(line.side) : line.side} settings={settings} ply={ply}
         onMove={submit}/>
       <BoardTools flip={() => setFlip(v => !v)} ply={ply} live={s.ply} moves={line.moves.slice(0, s.ply)} jump={jump}/>
@@ -172,13 +189,13 @@ export function Trainer() {
           </button>
         })}
       </div>
-      {complete && live ? <Finish line={line}/> :
+      {complete && live ? <Finish line={line}>{instructions()}</Finish> :
         <div className="lesson-body">
           <div className="step-area">
             <div className="step-header">
               <strong>Ход {step} <span>из {turns}</span></strong>
               {s.mode !== 'exam' && <button className="inspect" aria-label="Разбор" onClick={() => {
-                if (s.mode === 'practice' && live && user) set(giveHint)
+                if (s.mode === 'practice' && live && user) set(current => giveHint(current, 'analysis'))
                 show({ analysis: line.moves.slice(0, ply), side: line.side })
               }}><ScanSearch size={17}/>Разбор</button>}
               <button onClick={() => line.kind === 'trap' ? go('traps') : show('lines')}>
@@ -193,12 +210,12 @@ export function Trainer() {
           {instructions()}
           <div className="actions">
             {live ? <>
-              <button className="secondary" aria-label="Начать заново" onClick={() => start(line, s.mode, 0)}>
+              <button className="secondary" aria-label="Начать заново" title="Начать заново" onClick={() => start(line, s.mode, 0)}>
                 <RotateCcw size={19}/>{initial ? 'Сначала' : 'С хода 1'}
               </button>
               <button className="primary" disabled={!user || s.mode === 'exam'} onClick={hint}
-                aria-label={reveal ? 'Показать ход' : 'Подсказка'}>
-                {reveal ? <><Play size={18} fill="currentColor"/>Показать ход</> : s.mode === 'exam'
+                aria-label={reveal && expected ? 'Сыграть ' + expected.san : 'Подсказка'}>
+                {reveal && expected ? <><Play size={18} fill="currentColor"/>Сыграть <b>{expected.san}</b></> : s.mode === 'exam'
                   ? <><Target size={19}/>Без подсказок</> : <><Lightbulb size={19}/>Подсказка</>}
               </button>
             </> : <button className="primary" onClick={() => setCursor(null)}>Вернуться к партии<ChevronRight/></button>}

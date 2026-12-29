@@ -173,12 +173,19 @@ a, .text-button, .file { color: var(--accent) }
   flex: 0 0 auto; background: #312821; color: var(--accent); border: 1px solid #54372b;
 }
 .coach-icon img { margin-left: -3px }
+.coach > div { flex: 1; min-width: 0 }
 .coach h3 { font-size: 21px; margin: 2px 0 7px }
+.coach h3 span { color: var(--ink); font-size: .88em; font-weight: 700; white-space: nowrap; letter-spacing: -.015em }
+.coach h3 span::before { content: ' / '; color: var(--faint); margin-inline: .25em }
 .coach p { font-size: 16px; color: #c7cbc7; font-weight: 540 }
 .coach p b { color: var(--accent) }
 .coach.success h3, .coach.success .coach-icon { color: var(--positive) }
 .coach.success .coach-icon { border-color: #466145; background: #293829 }
 .coach.mistake h3 { color: #ff987d }
+.coach.mistake p b { color: #edece7 }
+.coach.mistake p b:first-of-type { color: #ff987d }
+.coach.mistake p + p b:first-of-type { color: var(--positive) }
+.finish .coach { min-height: 0 }
 .actions { gap: 12px; width: 100%; margin-top: 1px }
 .actions button { flex: 1 1 0; min-width: 0; padding-inline: 8px }
 .actions .primary { flex-grow: 1.38 }

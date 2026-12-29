@@ -41,7 +41,7 @@ test('private app shell is complete and all manifest icons have the declared siz
 test('offline reopening in a new tab keeps state, fonts, analysis and a direct shortcut', async ({ context, page }) => {
   await page.goto('/')
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
-  await page.getByRole('button', { name: 'Показать ход', exact: true }).tap()
+  await page.getByRole('button', { name: 'Сыграть e4', exact: true }).tap()
   await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '2')
   await page.close()
   await context.setOffline(true)

@@ -1,5 +1,30 @@
 import { test, expect } from '@playwright/test'
 
+test('a correction and the last successful move stay readable above the phone controls', async ({ page }, info) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Практика', exact: true }).tap()
+  await page.evaluate(() => document.fonts.ready)
+  const square = (name: string) => page.locator('[data-square="' + name + '"]')
+  const sizes = [[320,568],[360,740],[390,664],[390,844],[430,932]]
+  for (const [from, to, next] of [['d2','d4','0'],['e2','e4','2']]) {
+    await square(from).tap()
+    await square(to).tap()
+    await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', next)
+    await expect(page.getByRole('status')).toContainText('e4')
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      const bounds = await page.evaluate(() => ({
+        actionsEnd: document.querySelector('.actions')!.getBoundingClientRect().bottom + scrollY,
+        nav: document.querySelector('nav')!.getBoundingClientRect().top,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      }))
+      expect.soft(bounds.overflow).toBeLessThanOrEqual(0)
+      expect.soft(bounds.actionsEnd, from + ' ' + width + '×' + height).toBeLessThanOrEqual(bounds.nav - 3)
+      await page.screenshot({ path: info.outputPath('feedback-' + from + '-' + width + 'x' + height + '.png'), scale: 'css' })
+    }
+  }
+})
+
 test('all phone views have no horizontal overflow and expose thumb controls', async ({ page }, info) => {
   const issues: string[] = []
   page.on('pageerror', err => issues.push(err.message))

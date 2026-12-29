@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Chess } from 'chess.js'
-import { byId, lines } from '../src/library.ts'
+import { byId, lessons, lines, traps } from '../src/library.ts'
 import { commentary, identify } from '../src/coach.ts'
 
 function played(moves: string) {
@@ -35,4 +35,100 @@ test('known deviations identify a different opening without relabelling a shared
   assert.equal(identify(it, 4, 'Bb5'), 'Испанская партия')
   assert.equal(identify(it, 0, 'd4'), undefined)
   assert.equal(identify(it, 4, 'Bc4'), undefined)
+})
+
+test('a deviation is explained by what was actually played, including a sibling variation', () => {
+  const quiet = byId.get('italian/quiet')!
+  const bishop = commentary(quiet, 4, played('e4 e5 Nf3 Nc6 Bb5'))
+  assert.match(bishop, /c6/)
+  assert.doesNotMatch(bishop, /f7/)
+  const gambit = commentary(quiet, 6, played('e4 e5 Nf3 Nc6 Bc4 Bc5 b4'))
+  assert.match(gambit, /слон/)
+  assert.doesNotMatch(gambit, /[Пп]одготовьте/)
+  assert.equal(identify(quiet, 6, 'b4'), 'Гамбит Эванса')
+})
+
+test('a concrete reply explains an undefended sacrifice or mate in one', () => {
+  const italian = byId.get('italian/quiet')!
+  const loss = commentary(italian, 4, played('e4 e5 Nf3 Nc6 Nxe5'))
+  assert.match(loss, /Nxe5/)
+  assert.match(loss, /ответ|отыграть|защит|взять|забрать/)
+  const own = { ...italian, kind: 'custom' as const, moves: ['f3', 'e5', 'e4'], course: 'custom', notes: [] }
+  const mate = commentary(own, 2, played('f3 e5 g4'))
+  assert.match(mate, /Qh4#/)
+  const exposed = commentary(italian, 8, played('e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 h3'))
+  assert.match(exposed, /Nxe4/)
+  assert.doesNotMatch(commentary(italian, 8, played('e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3')), /Nxe4/)
+})
+
+test('winning the capturing pawn back does not make a queen trade equal', () => {
+  const caro = byId.get('caro/advance')!
+  const note = commentary(caro, 5, played('e4 c6 d4 d5 e5 Qd6'))
+  assert.match(note, /exd6/)
+  assert.match(note, /ферзя за пешку/)
+})
+
+test('a trade explains the material loss without printing the pending answer in the example', () => {
+  const scotch = byId.get('scotch/classic')!
+  const note = commentary(scotch, 6, played('e4 e5 Nf3 Nc6 d4 exd4 Qxd4'))
+  assert.match(note, /ферзя за пешку и коня/)
+  assert.doesNotMatch(note, /Nxd4/)
+  const caro = byId.get('caro/advance')!
+  const trade = commentary(caro, 13, played('e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5 O-O Nc6 c3 Nxd4'))
+  assert.match(trade, /коня за две пешки/)
+  assert.doesNotMatch(trade, /cxd4/)
+})
+
+test('promoting to a queen in the Lasker trap misses the check', () => {
+  const line = byId.get('trap/lasker')!
+  const note = commentary(line, 13, played('d4 d5 c4 e5 dxe5 d4 e3 Bb4+ Bd2 dxe3 Bxb4 exf2+ Ke2 fxg1=Q'))
+  assert.match(note, /шаха|шахом/)
+  assert.doesNotMatch(note, /fxg1=N/)
+})
+
+test('the coach gives positional reasons for quiet moves outside a lesson', () => {
+  const own = { ...lines[0], kind: 'custom' as const, course: 'custom', notes: [] }
+  assert.match(commentary(own, 0, played('a3')), /b4/)
+  assert.match(commentary(own, 0, played('d4')), /c1/)
+  assert.match(commentary(own, 2, played('e4 e5 Be2')), /рокировк/)
+})
+
+test('a different central pawn frees a different bishop and leaves the intended one blocked', () => {
+  const quiet = byId.get('italian/quiet')!
+  const other = commentary(quiet, 0, played('d4'))
+  assert.match(other, /c1/)
+  assert.match(other, /f1/)
+  assert.match(other, /заперт|закрыт/)
+})
+
+test('a book continuation can change which part of the shared lesson would give the answer away', () => {
+  const prefix = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3'
+  const book = lines.find(l => l.kind === 'book' && l.course === 'italian'
+    && l.moves.join(' ').startsWith(prefix + ' Nf6 d4'))!
+  const note = commentary(book, 6, played(prefix))
+  assert.doesNotMatch(note, /d4/)
+  assert.match(note, /[Пп]ешк|центр|контрол/)
+  const own = { ...book, course: 'custom', kind: 'custom' as const, moves: ['c4','e6','Nc3','Nf6','e4'] }
+  const explanation = commentary(own, 2, played('c4 e6 Nc3'))
+  assert.doesNotMatch(explanation, /e4/)
+  assert.match(explanation, /d5/)
+})
+
+test('each lesson and combination explains the move just played, including the last one', () => {
+  for (const line of [...lessons, ...traps]) {
+    const board = new Chess()
+    for (const [ply, san] of line.moves.entries()) {
+      const move = board.move(san)
+      if (ply < line.start || move.color !== line.side) continue
+      const text = commentary(line, ply, move)
+      assert.equal(text, line.notes[Math.floor((ply - line.start) / 2)], line.id + ' ' + san)
+      assert.doesNotMatch(text, /^(?:Сыграйте|Поставьте|Защитите|Атакуйте|Займите|Развейте|Выведите) /, line.id + ' ' + san)
+      const next = line.moves[ply + 2]
+      if (next) {
+        const destination = next.match(/[a-h][1-8]/g)?.at(-1)
+        const spoiler = destination ? text.includes(destination) : text.includes('рокировк')
+        assert.ok(!spoiler, line.id + ' gives away ' + next)
+      }
+    }
+  }
 })

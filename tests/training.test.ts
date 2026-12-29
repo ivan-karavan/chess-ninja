@@ -3,7 +3,7 @@ import test from 'node:test'
 import { byId, lessons } from '../src/library.ts'
 import {
   createProfile, openLine, answer, reply, giveHint, dayKey, streak, due,
-  getLine, replay, importLine, restore, type Profile,
+  getLine, replay, importLine, restore, shouldReveal, type Profile,
 } from '../src/training.ts'
 
 const italian = byId.get('italian/quiet')!
@@ -50,6 +50,97 @@ function finish(p: Profile, at: number) {
   }
   return p
 }
+
+test('learning guides new branches and tests the shared prefix for either colour', () => {
+  const p = createProfile()
+  assert.equal(shouldReveal(p), true)
+  const evans = byId.get('italian/evans')!
+  const dragon = byId.get('sicilian/dragon')!
+  const twoKnights = byId.get('italian/two-knights')!
+  assert.equal(shouldReveal(openLine(p, evans, 'learn', 4)), false)
+  assert.equal(shouldReveal(openLine(p, evans, 'learn', 6)), true)
+  assert.equal(shouldReveal(openLine(p, twoKnights, 'learn', 6)), true)
+  assert.equal(shouldReveal(openLine(p, dragon, 'learn', 7)), false)
+  assert.equal(shouldReveal(openLine(p, dragon, 'learn', 9)), true)
+  assert.equal(shouldReveal(openLine(p, sicilian, 'learn', 1)), true)
+  assert.equal(shouldReveal(openLine(p, sicilian, 'learn', 0)), false)
+  const done = finish(p, today)
+  assert.equal(shouldReveal(openLine(restore(JSON.stringify(done)), italian, 'learn')), false)
+  assert.equal(shouldReveal(openLine(done, byId.get('ruy-lopez/closed')!, 'learn')), true)
+})
+
+test('revealing a correction lasts one turn and costs no extra attempt or manual hint', () => {
+  const evans = byId.get('italian/evans')!
+  for (const mode of ['learn', 'practice', 'exam'] as const) {
+    const p = openLine(createProfile(), evans, mode)
+    assert.equal(shouldReveal(p), false)
+    const wrong = answer(p, 'd4', today)
+    assert.equal(shouldReveal(wrong), mode !== 'exam')
+    const retry = reply(answer(wrong, 'e4', today), today)
+    assert.equal(shouldReveal(retry), false)
+    assert.equal(retry.session.hints, 0)
+    assert.equal(retry.session.answers, 1)
+    assert.equal(retry.session.correct, 0)
+    assert.equal(shouldReveal(giveHint(retry)), mode !== 'exam')
+  }
+})
+
+test('learning a saved line only borrows a completed prefix from the same colour', () => {
+  const p = createProfile()
+  const white = importLine('A', '1. e4 e5 2. Nf3', 'w')
+  const black = importLine('B', '1. e4 e5 2. Nf3', 'b')
+  const other = importLine('C', '1. e4 e5 2. Nc3', 'w')
+  p.custom.push(white, black, other)
+  assert.equal(shouldReveal(openLine(p, other, 'learn')), true)
+  const done = finish(openLine(p, white, 'learn'), today)
+  assert.equal(shouldReveal(openLine(done, black, 'learn', 1)), true)
+  assert.equal(shouldReveal(openLine(done, other, 'learn')), false)
+  assert.equal(shouldReveal(openLine(done, other, 'learn', 2)), true)
+})
+
+test('a restart remembers only the prefix actually reached, even after reloading', () => {
+  const first = reply(answer(createProfile(), 'e4', today), today)
+  const restart = openLine(restore(JSON.stringify(first)), italian, 'learn')
+  assert.equal(shouldReveal(restart), false)
+  assert.equal(shouldReveal(reply(answer(restart, 'e4', today), today)), true)
+  const partial = answer(openLine(createProfile(), italian, 'practice', 4), 'Bc4', today)
+  assert.equal(shouldReveal(openLine(partial, italian, 'learn')), true)
+})
+
+test('a puzzle remembers moves from the critical position without marking the setup as studied', () => {
+  const trap = byId.get('trap/stafford')!
+  const p = openLine(createProfile(), trap, 'learn')
+  assert.equal(shouldReveal(p), true)
+  const after = reply(answer(p, 'Nxe4', today), today)
+  const resume = openLine(restore(JSON.stringify(after)), trap, 'learn')
+  assert.equal(shouldReveal(resume), false)
+  assert.equal(shouldReveal(reply(answer(resume, 'Nxe4', today), today)), true)
+  assert.equal(shouldReveal(reply(openLine(resume, trap, 'learn', 0), today)), true)
+})
+
+test('an exam mistake only becomes familiar after the player actually solves the position', () => {
+  const trap = byId.get('trap/stafford')!
+  const missed = answer(openLine(createProfile(), trap, 'exam'), 'h6', today)
+  assert.equal(shouldReveal(openLine(missed, trap, 'learn')), true)
+  const retry = answer(restore(JSON.stringify(missed)), 'Nxe4', today + 86400000)
+  assert.equal(shouldReveal(openLine(retry, trap, 'learn')), false)
+  assert.deepEqual(retry.calendar, missed.calendar)
+  assert.equal(retry.session.answers, 1)
+  assert.equal(retry.session.correct, 0)
+})
+
+test('analysis and a hint on the same position charge once, then leave the following turn clean', () => {
+  const practice = openLine(createProfile(), italian, 'practice')
+  const inspected = restore(JSON.stringify(giveHint(practice, 'analysis')))
+  assert.equal(shouldReveal(inspected), false)
+  assert.equal(giveHint(inspected, 'analysis'), inspected)
+  const withHint = giveHint(inspected)
+  assert.equal(shouldReveal(withHint), true)
+  assert.equal(withHint.session.hints, 1)
+  const next = reply(answer(withHint, 'e4', today), today)
+  assert.equal(shouldReveal(next), false)
+  assert.equal(answer(next, 'Nf3', today).session.correct, 1)
+})
 
 test('for black the computer starts, never earns points, and the final reply cannot repeat a result', () => {
   const p = openLine(createProfile(), sicilian, 'practice')
@@ -143,6 +234,10 @@ test('corrupt backups cannot put an invalid position on the board', () => {
   assert.throws(() => restore('{"schema":1}'))
   assert.throws(() => restore('null'))
   assert.throws(() => restore(JSON.stringify({ ...profile, session: { ...profile.session, ply: 900 } })))
+  assert.throws(() => restore(JSON.stringify({ ...profile, session: { ...profile.session, inspected: 1 } })))
+  const started = answer(profile, 'e4', today)
+  started.stats[italian.id].studied = [99]
+  assert.throws(() => restore(JSON.stringify(started)))
   assert.throws(() => restore(JSON.stringify({ ...profile, custom: [{ ...italian, moves: ['e9'] }] })))
   assert.throws(() => restore(JSON.stringify({ ...profile, stats: { [italian.id]: { missed: [-4] } } })))
   assert.throws(() => restore(JSON.stringify({ ...profile, calendar: { '2026-09-02': { correct: 10, answers: 2, done: 5 } } })))
