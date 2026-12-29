@@ -4,6 +4,8 @@
 
 ## Установка на телефон
 
+<a href="https://ivan-karavan.github.io/chess-ninja/"><img src="docs/install.png" alt="QR-код для открытия Chess Ninja на телефоне" width="205" height="205"></a>
+
 1. Откройте [Chess Ninja](https://ivan-karavan.github.io/chess-ninja/) на телефоне. Сайт общедоступен, а партии и прогресс хранятся на устройстве.
 2. На [iPhone в Safari](https://support.apple.com/ru-ru/guide/iphone/iphea86e5236/ios) выберите «Поделиться» → «На экран Домой». Если есть переключатель «Открывать как веб-приложение», включите его. На [Android в Chrome](https://support.google.com/chrome/answer/9658361?hl=ru&co=GENIE.Platform%3DAndroid) откройте меню ⋮ и выберите установку приложения. Если доступна системная кнопка установки, она также появится в настройках тренажёра.
 3. Запустите Chess Ninja с экрана телефона, пока есть интернет. Откройте шестерёнку и дождитесь отметки **«Доступно без сети»**. Для проверки включите авиарежим и перезапустите приложение.
