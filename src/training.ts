@@ -1,5 +1,5 @@
 import { Chess, type Color } from 'chess.js'
-import { originalLength } from './data/legacy.ts'
+import { originalLength, retiredLessons } from './data/legacy.ts'
 import { byCourse, byId, lessons, studyLines, traps, type Line } from './library.ts'
 
 export const modes = { learn: 'Обучение', practice: 'Практика', exam: 'Экзамен' } as const
@@ -142,7 +142,7 @@ export function completed(p: Profile, line: Line) {
 }
 
 export function trainingHistory(p: Profile) {
-  return Object.entries(p.stats).filter(([id]) => byId.get(id)?.kind !== 'book')
+  return Object.entries(p.stats).filter(([id]) => !retiredLessons.has(id) && byId.get(id)?.kind !== 'book')
 }
 
 export function due(p: Profile, now = Date.now()) {
@@ -152,8 +152,12 @@ export function due(p: Profile, now = Date.now()) {
     .map(([id]) => findLine(p, id)!)
 }
 
+function userPly(side: Color, ply: number, length: number) {
+  return ply < length && side === (ply % 2 ? 'b' : 'w')
+}
+
 export function isUserTurn(line: Line, ply: number) {
-  return ply < line.moves.length && line.side === (ply % 2 ? 'b' : 'w')
+  return userPly(line.side, ply, line.moves.length)
 }
 
 // Keep descriptive titles in the catalogue. On the board, a name like
@@ -296,6 +300,13 @@ const count = (n: unknown) => Number.isSafeInteger(n) && Number(n) >= 0
 const validCounts = (c: Counts) => count(c.answers) && count(c.correct) && count(c.done) && c.correct <= c.answers
 const validSide = (s: Color) => s === 'w' || s === 'b'
 
+function savedLine(p: Profile, id: string) {
+  const archived = retiredLessons.get(id)
+  const line = findLine(p, archived?.[1] ?? id)
+  validate(line)
+  return { line, length: archived?.[0] ?? line.moves.length }
+}
+
 export function restore(raw: string): Profile {
   const p: Profile = JSON.parse(raw)
   validate(p?.schema === 1 && Array.isArray(p.custom) && Array.isArray(p.stars))
@@ -308,9 +319,9 @@ export function restore(raw: string): Profile {
   })
   validate(new Set(p.custom.map(l => l.id)).size === p.custom.length)
   const s = p.session
-  const line = getLine(p)
-  validate(line && Object.hasOwn(modes, s.mode) && count(s.ply) && count(s.start)
-    && s.start <= s.ply && s.ply <= line.moves.length && s.start < line.moves.length
+  const { line, length } = savedLine(p, s.id)
+  validate(Object.hasOwn(modes, s.mode) && count(s.ply) && count(s.start)
+    && s.start <= s.ply && s.ply <= length && s.start < length
     && count(s.answers) && count(s.correct) && s.correct <= s.answers && count(s.errors)
     && count(s.hints) && typeof s.hint === 'boolean' && (s.wrong == null || typeof s.wrong === 'string')
     && (s.inspected === undefined || typeof s.inspected === 'boolean')
@@ -325,12 +336,13 @@ export function restore(raw: string): Profile {
   validate(p.stats && typeof p.stats === 'object' && !Array.isArray(p.stats))
   validate(p.calendar && typeof p.calendar === 'object' && !Array.isArray(p.calendar))
   for (const [id, r] of Object.entries(p.stats)) {
-    const record = findLine(p, id)
-    validate(record && validCounts(r) && count(r.perfect) && r.perfect <= r.done && count(r.box)
-      && (r.completedPly === undefined || (count(r.completedPly) && r.completedPly <= record.moves.length))
-      && (r.studied === undefined || (Array.isArray(r.studied) && r.studied.every(i => count(i) && isUserTurn(record, i))))
+    const saved = savedLine(p, id)
+    const validPly = (i: number) => count(i) && userPly(saved.line.side, i, saved.length)
+    validate(validCounts(r) && count(r.perfect) && r.perfect <= r.done && count(r.box)
+      && (r.completedPly === undefined || (count(r.completedPly) && r.completedPly <= saved.length))
+      && (r.studied === undefined || (Array.isArray(r.studied) && r.studied.every(validPly)))
       && r.box < intervals.length && count(r.last) && count(r.next)
-      && Array.isArray(r.missed) && r.missed.every(i => count(i) && isUserTurn(record, i)))
+      && Array.isArray(r.missed) && r.missed.every(validPly))
   }
   for (const [date, c] of Object.entries(p.calendar)) {
     validate(/^\d{4}-\d{2}-\d{2}$/.test(date) && validCounts(c))
@@ -343,6 +355,7 @@ export function restore(raw: string): Profile {
   }
   // Keep the historical scores and calendar. Resume training in a curated
   // lesson, preferring the same opening branch when the book order fits.
+  if (line.id !== s.id) return openLine(p, line, s.mode)
   if (line.kind === 'book') {
     const course = studyLines.get(line.course)!
     const match = course.find(l => line.moves.every((san, i) => l.moves[i] === san))

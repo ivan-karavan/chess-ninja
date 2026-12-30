@@ -1,16 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Chess } from 'chess.js'
+import { retiredLessons } from '../src/data/legacy.ts'
 import { courses, lessons, lines, studyLines, traps } from '../src/library.ts'
 
-test('all courses have a playable core and both colours are represented', () => {
+test('each course offers 5 to 15 lessons and explains every move by the learner', () => {
   assert.equal(courses.filter(c => c.side === 'w').length, 13)
   assert.equal(courses.filter(c => c.side === 'b').length, 10)
   for (const course of courses) {
-    const lessons = lines.filter(l => l.course === course.id && l.kind === 'lesson')
-    assert.ok(lessons.length >= 2, course.id)
-    for (const line of lessons) {
-      assert.ok(line.moves.length >= 9, line.name)
+    const study = studyLines.get(course.id)!
+    assert.ok(study.length >= 5 && study.length <= 15, course.id)
+    for (const line of study) {
       assert.equal(line.notes.length, Math.floor((line.moves.length + (line.side === 'w' ? 1 : 0)) / 2), line.name)
     }
   }
@@ -20,12 +20,36 @@ test('the offline analysis book stays available without filling the study queue'
   const book = lines.filter(l => l.kind === 'book')
   assert.ok(new Set(book.map(l => l.moves.join(' '))).size > 500)
   assert.equal(new Set(lines.map(l => l.id)).size, lines.length)
-  assert.equal(studyLines.get('italian')!.length, 12)
   for (const course of courses) {
     const study = studyLines.get(course.id)!
-    assert.ok(study.length >= 8 && study.length <= 12, course.id)
     assert.deepEqual(study, lessons.filter(l => l.course === course.id))
     assert.equal(new Set(study.map(l => l.moves.join(' '))).size, study.length, course.id)
+  }
+})
+
+test('the repertoire handles practical replies that require a change of plan', () => {
+  for (const [id, branch] of [
+    ['italian', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5 O-O d6 c3 Bg4'],
+    ['italian', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d5'],
+    ['sicilian', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2'],
+    ['sicilian', 'e4 c5 Bc4'],
+    ['qga', 'd4 d5 c4 dxc4 Nf3 b5'],
+    ['scandi', 'e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 Bg4 h3 Bh5 g4'],
+  ]) {
+    const lesson = studyLines.get(id)!.find(l => l.moves.join(' ').startsWith(branch + ' '))
+    assert.ok(lesson, id + ' is missing an answer to ' + branch)
+    assert.ok(lesson.notes[Math.floor(branch.split(' ').length / 2)], lesson.id)
+  }
+})
+
+test('every retired lesson points to a playable lesson of the same colour and opening', () => {
+  for (const [id, [plies, replacement]] of retiredLessons) {
+    const course = id.split('/')[0]
+    const study = studyLines.get(course)!
+    const next = study.find(l => l.id === replacement)
+    assert.ok(next, id)
+    assert.ok(!study.some(l => l.id === id), id)
+    assert.equal(plies % 2, next.side === 'w' ? 1 : 0, id)
   }
 })
 

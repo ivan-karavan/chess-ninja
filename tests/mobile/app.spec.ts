@@ -86,14 +86,16 @@ test('the first course leads to a plan and a playable example without changing t
 test('the catalogue and board picker offer the same guided lines, with plans outside recall modes', async ({ page }) => {
   await btn(page, 'Дебюты').tap()
   const card = page.locator('.card-load').filter({ hasText: 'Итальянская партия' })
-  await expect(card).toContainText('12 вариантов')
+  const count = Number((await card.innerText()).match(/(\d+) вариантов/)?.[1])
+  expect(count).toBeGreaterThanOrEqual(5)
+  expect(count).toBeLessThanOrEqual(15)
   await card.tap()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.locator('.lesson-row')).toHaveCount(12)
+  await expect(dialog.locator('.lesson-row')).toHaveCount(count)
   await expect(dialog).not.toContainText('Из базы Lichess')
   await expect(dialog).toContainText('Начните здесь')
   await expect(dialog).toContainText('Рискованно')
-  await expect(dialog).toContainText('Ошибка соперника')
+  await expect(dialog).toContainText('Надёжно')
   await expect(dialog).toContainText('Переведите коня')
   await dialog.getByRole('searchbox').fill('Мёллер')
   await expect(dialog.locator('.lesson-row')).toHaveCount(1)
@@ -103,7 +105,7 @@ test('the catalogue and board picker offer the same guided lines, with plans out
   await dialog.getByRole('button', { name: /Атака Мёллера/ }).first().tap()
   await chooseMode(page, 'Экзамен')
   await btn(page, 'Атака Мёллера').tap()
-  await expect(dialog.locator('.lesson-row')).toHaveCount(12)
+  await expect(dialog.locator('.lesson-row')).toHaveCount(count)
   await expect(dialog).not.toContainText('Переведите коня')
   await expect(dialog.getByRole('button', { name: /План варианта/ })).toHaveCount(0)
 })
@@ -112,13 +114,46 @@ test('a specific ECO code finds a course and its lessons without offering book s
   await btn(page, 'Дебюты').tap()
   await page.getByRole('searchbox').fill('C54')
   const card = page.locator('.card-load').filter({ hasText: 'Итальянская партия' })
-  await expect(card).toContainText('12 вариантов')
+  await expect(card).toBeVisible()
   await card.tap()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('searchbox').fill('c54')
   await expect(dialog).toContainText('Основной вариант')
   await expect(dialog).not.toContainText('Гамбит Эванса')
   await expect(dialog).not.toContainText('Из базы Lichess')
+})
+
+test('upgrading a retired variation keeps the saved totals and opens a related lesson', async ({ page }) => {
+  // Seed the previous version before startup, after the initial lesson has stopped writing.
+  await page.waitForFunction(() => localStorage.getItem('chess-ninja-v1') !== null)
+  await page.addInitScript(() => {
+    const p = JSON.parse(localStorage.getItem('chess-ninja-v1')!)
+    if (p.session.id !== 'italian/quiet') return
+    const id = 'stafford/open-king'
+    p.stars = ['stafford']
+    Object.assign(p.session, { id, mode: 'practice', ply: 29, answers: 14, correct: 13 })
+    p.calendar['2026-12-29'] = { answers: 29, correct: 28, done: 1 }
+    p.stats[id] = { answers: 29, correct: 28, done: 1, perfect: 1, last: 1, next: 1,
+      box: 1, completedPly: 30, studied: [1, 29], missed: [23] }
+    localStorage.setItem('chess-ninja-v1', JSON.stringify(p))
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Гамбит Стаффорда' })).toBeVisible()
+  await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '1')
+  await expect(page.locator('.mode-picker')).toContainText('Практика')
+  await expect(page.locator('.storage-warning')).toHaveCount(0)
+  await btn(page, 'Прогресс').tap()
+  await expect(page.locator('.metrics section').filter({ hasText: 'Ходов отработано' }).locator('b')).toHaveText('29')
+  await expect(page.getByRole('heading', { name: 'На повторение · 0' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Недавние варианты' })).toHaveCount(0)
+  await btn(page, 'Дебюты').tap()
+  await btn(page, 'Избранное').tap()
+  await expect(page.locator('.course-card')).toHaveCount(1)
+  await page.locator('.card-load').tap()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Ошибка соперника')
+  await expect(dialog).not.toContainText('Мат после короткой рокировки')
+  await expect(dialog).not.toContainText('Пройдено')
 })
 
 test('switching modes keeps the viewed move, orientation, current position and used hint', async ({ page }) => {

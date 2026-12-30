@@ -3,7 +3,7 @@ import test from 'node:test'
 import { byId, lessons } from '../src/library.ts'
 import {
   createProfile, openLine, changeMode, answer, reply, giveHint, dayKey, streak, due,
-  completed, getLine, recordGuidance, replay, importLine, restore, shouldReveal, trainingName, type Profile,
+  completed, getLine, recordGuidance, replay, importLine, restore, shouldReveal, trainingHistory, trainingName, type Profile,
 } from '../src/training.ts'
 
 const italian = byId.get('italian/quiet')!
@@ -201,6 +201,37 @@ test('a completed old lesson still teaches the new moves after the original fini
   assert.equal(shouldReveal(openLine(done, italian, 'learn', 16)), false)
 })
 
+test('a retired lesson keeps its history without crediting its replacement or returning to practice', () => {
+  for (const [id, course, length] of [['stafford/open-king', 'stafford', 30], ['qga/greedy', 'qga', 23]] as const) {
+    const p = createProfile()
+    const answers = Math.ceil(length / 2)
+    p.stars = [course]
+    p.session = { ...p.session, id, mode: 'practice', ply: length, answers, correct: answers - 1 }
+    p.stats[id] = {
+      answers, correct: answers - 1, done: 1, perfect: 0, last: today, box: 0, next: today,
+      completedPly: length, studied: [length - 1], missed: [length - 1],
+    }
+    p.calendar[dayKey(today)] = { answers, correct: answers - 1, done: 1 }
+    const restored = restore(JSON.stringify(p))
+    const next = getLine(restored)
+    assert.equal(next.course, course)
+    assert.notEqual(next.id, id)
+    assert.equal(restored.session.mode, 'practice')
+    assert.equal(restored.session.ply, 0)
+    assert.ok(!completed(restored, next))
+    assert.deepEqual(restored.calendar, p.calendar)
+    assert.deepEqual(restored.stars, p.stars)
+    assert.deepEqual(restored.stats, p.stats)
+    assert.deepEqual(trainingHistory(restored), [])
+    assert.deepEqual(due(restored, today), [])
+    assert.deepEqual(restore(JSON.stringify(restored)), restored)
+    p.stats[id].missed = [length - 2]
+    assert.throws(() => restore(JSON.stringify(p)))
+    p.stats[id].missed = [length + 1]
+    assert.throws(() => restore(JSON.stringify(p)))
+  }
+})
+
 test('pre-study-history backups remember exactly the original white and black moves', () => {
   for (const [line, last] of [[italian, 14], [sicilian, 13]] as const) {
     const p = createProfile()
@@ -217,10 +248,11 @@ test('pre-study-history backups remember exactly the original white and black mo
 })
 
 test('recall titles conceal special moves as well as coordinates', () => {
-  for (const id of ['london/h-file', 'french/queenside', 'scotch/potter', 'danish/en-passant', 'scandi/queen-d8']) {
-    const line = byId.get(id)!
-    const profile = openLine(createProfile(), line, 'exam')
-    assert.match(trainingName(profile, line), /^Вариант №\d+$/, id)
+  const p = createProfile()
+  p.custom.push(importLine('Взятие на проходе', '1. e4 a6 2. e5 d5 3. exd6', 'w'))
+  for (const line of [...p.custom, byId.get('london/h-file')!, byId.get('french/queenside')!,
+    byId.get('scotch/retreat')!, byId.get('scandi/queen-d8')!]) {
+    assert.match(trainingName(openLine(p, line, 'exam'), line), /^Вариант №[1-9]\d*$/, line.id)
   }
 })
 
