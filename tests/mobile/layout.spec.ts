@@ -88,13 +88,17 @@ test('a completed black lesson leaves room for the board and links to the right 
   await page.screenshot({ path: info.outputPath('lesson-list.png'), scale: 'css' })
   await page.getByRole('button', { name: /Вариант Найдорфа/ }).tap()
   await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '1')
-  // Restore the last move to exercise layout without replaying the opening at each viewport.
-  await page.evaluate(() => {
+  // The first reply can still be saving after it appears on the board.
+  // Seed the last turn before the next page reads the profile.
+  await page.addInitScript(() => {
     const profile = JSON.parse(localStorage.getItem('chess-ninja-v1')!)
+    if (profile.session.id !== 'sicilian/najdorf') return
     Object.assign(profile.session, { ply: 23, answers: 11, correct: 11 })
     localStorage.setItem('chess-ninja-v1', JSON.stringify(profile))
   })
   await page.reload()
+  await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '23')
+  await page.evaluate(() => document.fonts.ready)
   for (const square of ['b5','b4']) await page.locator('[data-square="' + square + '"]').tap()
   await expect(page.getByRole('heading', { name: 'Вариант пройден' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('lesson-finish.png'), scale: 'css' })
