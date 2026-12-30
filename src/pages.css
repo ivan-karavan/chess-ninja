@@ -174,6 +174,8 @@ progress::-webkit-progress-value { background: var(--accent) }
 .analysis-sheet .sheet-heading { padding-block: 9px; gap: 4px; margin-bottom: 12px }
 .save-line .lucide-check { color: var(--positive) }
 .analysis-board, .analysis-panel { min-width: 0 }
+/* Reserve space for the engine and book even when no continuations are available. */
+.analysis-panel { display: grid; grid-template-rows: 66px 50px 41px; align-content: start }
 .explorer .chessboard {
   width: min(100%, 96dvh - var(--safe-top) - var(--safe-bottom) - 318px); margin-inline: auto;
 }
@@ -181,7 +183,7 @@ progress::-webkit-progress-value { background: var(--accent) }
 .analysis-tools svg { width: 19px }
 .analysis-tools .icon { width: 39px }
 .evaluation {
-  min-height: 66px; padding: 10px 12px; gap: 8px; border-radius: 12px;
+  padding: 5px 12px; gap: 8px; border-radius: 12px; line-height: 1.2;
   background: var(--bg); justify-content: space-between;
 }
 .evaluation b { font-size: 16px }
@@ -202,13 +204,15 @@ progress::-webkit-progress-value { background: var(--accent) }
   .explorer { display: grid; grid-template-columns: var(--diagram) minmax(0, 1fr); gap: 22px }
   .analysis-board .chessboard { width: 100% }
   .analysis-tools { margin-bottom: 0 }
-  .analysis-panel .evaluation { flex-wrap: wrap }
+  .analysis-panel { grid-template-rows: 112px 50px 41px }
+  .analysis-panel .evaluation { flex-direction: column; align-items: stretch; justify-content: center }
 }
 @media (max-width: 380px), (max-height: 520px) {
   .analysis-sheet .dialog-content { padding: 0 12px calc(10px + var(--safe-bottom)) }
   .analysis-sheet .sheet-heading { padding-block: 4px; margin-bottom: 8px }
   .analysis-sheet h2 { font-size: 18px }
-  .evaluation { padding: 8px; min-height: 58px; gap: 6px }
+  .analysis-panel { grid-template-rows: 58px 40px 41px }
+  .evaluation { padding: 4px 8px; gap: 6px }
   .evaluation b { font-size: 14px }
   .evaluation small { font-size: 11px }
   .evaluation button, .analysis-panel .reply-list button { font-size: 12px; padding: 8px 5px }
@@ -224,7 +228,7 @@ progress::-webkit-progress-value { background: var(--accent) }
   .explorer { row-gap: 0 }
   .analysis-board { display: contents }
   .analysis-tools { grid-area: 2 / 1 / 3 / -1 }
-  .analysis-panel { grid-area: 1 / 2 }
+  .analysis-panel { grid-area: 1 / 2; grid-template-rows: 102px 40px 41px }
 }
 @media (max-height: 685px) {
   .pgn-sheet .sheet-heading { padding-block: 5px; margin-bottom: 10px }

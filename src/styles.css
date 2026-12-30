@@ -97,7 +97,7 @@ a, .text-button, .file { color: var(--accent) }
 .cover {
   isolation: isolate; position: relative; border-radius: var(--radius); min-width: 0;
   display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
-  min-height: 194px; gap: 7px; padding: 18px 20px;
+  height: 194px; gap: 7px; padding: 18px 20px;
   background: #1c211e url('/shinobi.webp') 79% center / cover no-repeat;
   box-shadow: inset 0 0 0 1px #ffffff14;
 }
@@ -118,14 +118,15 @@ a, .text-button, .file { color: var(--accent) }
 }
 .cover h1.long { font-size: clamp(21px, 1.8vw, 26px) }
 .cover h1 button {
-  display: block; text-align: left; text-shadow: inherit; font: inherit; letter-spacing: inherit;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  text-align: left; text-shadow: inherit; font: inherit; letter-spacing: inherit;
   overflow-wrap: anywhere; max-width: 100%; text-wrap: balance;
 }
 .subtitle {
   gap: 7px; min-height: 34px; font-size: 14px; font-weight: 660; color: #e6e5de;
   max-width: 100%; text-shadow: 0 2px 7px #000; justify-content: flex-start; text-align: left;
 }
-.subtitle > span { overflow-wrap: anywhere }
+.subtitle > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .favorite, .cover .export {
   position: absolute; right: 12px; top: 12px; color: white; border-radius: 50%; width: 40px; height: 40px;
   background: #1012109c; backdrop-filter: blur(7px);
@@ -149,11 +150,15 @@ a, .text-button, .file { color: var(--accent) }
 .mode-choices [aria-pressed=true] { border-color: #76402c; background: #372822; color: #ff9977 }
 .mode-choices [aria-pressed=true] svg { color: currentColor }
 .mode-choices + .note { margin: 14px 0 0; text-align: center }
-.training-panel { grid-area: panel; min-width: 0; display: flex; flex-direction: column; min-height: 0 }
+/* Size the grid from the board and cover, independently of the current explanation. */
+.training-panel {
+  grid-area: panel; align-self: stretch; contain: size; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+}
 .lesson-body, .finish, .game-panel {
   display: flex; flex-direction: column; padding: 18px 20px 20px; gap: 20px; justify-content: space-between;
 }
-.lesson-body, .finish { flex: 1 }
+.lesson-body, .finish { flex: 1; min-height: 0 }
 .step-header, .finish-head, .finish-links, .actions, .finish-links button { display: flex; align-items: center }
 .step-header { justify-content: space-between; gap: 12px; margin: -4px 0 0; flex-wrap: wrap }
 .step-header strong { font-size: 16px; letter-spacing: -.02em }
@@ -162,20 +167,25 @@ a, .text-button, .file { color: var(--accent) }
 .progress-track { display: flex; gap: 4px; order: 1; width: 100% }
 .progress-track i { height: 5px; background: #3a3f3c; flex: 1; border-radius: 5px }
 .progress-track i.lit { background: var(--accent) }
-.coach { display: flex; gap: 12px; flex-direction: column; align-items: flex-start; padding-block: 4px }
+.coach {
+  display: flex; flex: 1; min-height: 0; gap: 12px; flex-direction: column;
+  align-items: flex-start; padding-block: 4px;
+}
 .coach-icon {
   display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
   flex: 0 0 auto; background: #312821; color: var(--accent); border: 1px solid #54372b;
 }
 .coach-icon img { margin-left: -3px }
-.coach > div { min-width: 0 }
+.coach > div {
+  width: 100%; min-width: 0; min-height: 0; max-height: 100%;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+}
 .coach h3 { font-size: 20px; line-height: 1.33; margin-bottom: 6px; overflow-wrap: anywhere }
 .coach h3 span { display: block; color: var(--ink); font-weight: 720; font-size: .9em; margin-top: 4px }
 .coach p { font-size: 15px; color: #ced2ce; font-weight: 540 }
 .coach p b { color: #ff926e; white-space: nowrap }
 .coach .opponent strong { color: #ff9977; white-space: nowrap; margin-right: .25em }
-.coach .opponent:first-child { margin-bottom: 10px }
-.coach .opponent:last-child { margin-top: 10px }
+.coach .opponent { margin-top: 10px }
 .coach.success h3, .coach.success .coach-icon { color: var(--positive) }
 .coach.success .coach-icon { border-color: #466145; background: #293829 }
 .coach.mistake h3 { color: #ff987d }
@@ -194,18 +204,18 @@ a, .text-button, .file { color: var(--accent) }
 .finish-head button { gap: 6px; color: #ebece9; font-size: 14px; min-height: 36px }
 .finish p, .game-info p, .game-panel > p { font-size: 15px; color: #c4c9c5 }
 .finish .coach-icon { display: none }
-.finish .coach > div { width: 100% }
 .finish .coach h3 { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px }
 .finish .coach h3 span { margin-top: 0 }
 .finish-plan { color: #ff9977; min-height: 34px; font-size: 14px; gap: 2px }
-.finish .assessment { border-top: 1px solid var(--stroke); padding-top: 10px }
+.finish .assessment { border-top: 1px solid var(--stroke); margin-top: 12px; padding-top: 10px }
 .finish .position-plan { margin-top: 12px }
 .finish dialog p + p { margin-top: 12px }
 .finish-links { flex-wrap: wrap; justify-content: space-between; gap: 8px }
 .finish-links button { gap: 7px; min-height: 40px; font-size: 14px; color: #d5dad6 }
 .finish-links svg { width: 18px; height: 18px }
+.game-panel { overflow-y: auto; overscroll-behavior: contain }
 .game-panel h3, .game-info h2 { margin-bottom: 10px }
-.game-actions { display: flex; flex-direction: column; gap: 8px }
+.game-actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto }
 .game-panel .filters button { flex: 1; padding-inline: 6px }
 .game-panel .text-button { font-size: 13px }
 @media (hover: hover) {

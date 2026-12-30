@@ -8,12 +8,14 @@
   .mode-picker { display: inline-flex }
   .mode-picker ~ :is(.vline, .streak), .mode-panel { display: none }
   .workspace {
-    --board: min(54vw, 100dvh - var(--top) - var(--safe-top) - var(--safe-bottom) - 96px);
+    --board: min(56vw, 100dvh - var(--top) - var(--safe-top) - var(--safe-bottom) - 96px);
     --rail: min(38vw, 410px);
     grid-template-areas: 'play cover' 'play panel'; grid-template-columns: var(--board) minmax(0, var(--rail));
     grid-template-rows: auto 1fr; gap: 14px 20px; margin-block: 18px 12px;
   }
-  .cover { min-height: 140px; gap: 5px; padding: 14px 18px }
+  .cover { height: 140px; gap: 5px; padding: 14px 18px }
+  .cover-meta { min-height: 20px }
+  .subtitle { min-height: 26px }
   .cover h1 { font-size: 24px }
   .cover h1.long { font-size: 21px }
   .lesson-body, .finish, .game-panel { padding: 16px; gap: 14px }
@@ -30,16 +32,17 @@
   .bar, .nav { gap: 12px }
 }
 @media (min-width: 1160px) and (max-height: 740px) {
-  .coach:has(.opponent) .coach-icon { display: none }
+  .coach-icon { display: none }
 }
 @media (max-height: 685px) and (min-width: 881px) {
   :root { --top: 54px }
   .workspace { margin-block: 12px 8px; row-gap: 10px }
-  .cover { min-height: 112px; padding: 12px 16px; gap: 3px }
+  .cover { height: 112px; padding: 12px 16px; gap: 3px }
+  .cover h1 button { display: block; white-space: nowrap; text-overflow: ellipsis }
   .mode-panel { margin-top: 10px; padding: 13px 10px 10px }
   .mode-panel h2 { margin-bottom: 6px }
   .mode-choices button { padding: 9px }
-  .lesson-body, .finish, .game-panel { padding: 14px 16px; gap: 10px }
+  .lesson-body, .finish, .game-panel { padding: 12px 16px; gap: 10px }
   .coach-icon { display: none }
   .coach p { font-size: 14px }
   .board-tools { height: 46px; margin-top: 6px }
@@ -68,18 +71,19 @@
   .nav button svg { width: 22px; height: 22px }
   .nav button[aria-current]::after { display: none }
   .workspace {
-    --board: min(50vw, 100dvh - var(--top) - var(--bottom) - var(--safe-top) - var(--safe-bottom) - 72px);
+    --tools-height: 44px;
+    --board: min(56vw, 96vw - 236px, 100dvh - var(--top) - var(--bottom) - var(--safe-top) - var(--safe-bottom) - 72px);
     --rail: 42vw;
     max-width: 96vw; margin-block: 6px; gap: 10px 14px;
   }
   .cover {
-    min-height: 74px; gap: 1px; padding: 9px 58px 9px 15px; justify-content: center;
+    height: 74px; gap: 1px; padding: 9px 58px 9px 15px; justify-content: center;
     background-size: cover; background-position: right 37%;
   }
   .cover::before { background: linear-gradient(90deg, #151918e6, #15191893 60%, transparent 88%) }
   .cover h1 { font-size: 20px }
   .cover h1.long { font-size: 18px }
-  .cover h1 button { text-wrap: initial }
+  .cover h1 button { display: block; white-space: nowrap; text-overflow: ellipsis }
   .lesson-info .cover {
     display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center;
     align-items: center; column-gap: 9px;
@@ -94,8 +98,8 @@
   .favorite svg { width: 17px }
   .subtitle { font-size: 13px; min-height: 28px }
   .chessboard { border-radius: 12px }
-  .board-tools { height: 44px; margin: 0; gap: 5px }
-  .board-tools .icon { width: clamp(35px, 10.1vw, 45px); background: transparent; height: 42px; color: #b6beba }
+  .board-tools { height: var(--tools-height); margin: 0; gap: 5px }
+  .board-tools .icon { width: clamp(35px, 10.1cqw, 45px); background: transparent; height: 42px; color: #b6beba }
   .board-tools .icon svg { width: 19px; height: 19px }
   .board-tools > div:not(.notation) { gap: 0 }
   .turn { padding: 0; font-size: 12px; gap: 6px; justify-content: center; margin-inline: auto }
@@ -104,30 +108,28 @@
   .half { font-size: 13px }
   .half .number { margin-left: 6px }
   .half button { padding: 7px 5px }
-  .lesson-body, .finish, .game-panel { padding: 10px 15px 15px; gap: 10px }
-  .step-header { gap: 14px }
-  .step-header strong { font-size: 14px }
+  .lesson-body, .finish, .game-panel { padding: 8px 15px 12px; gap: 7px }
+  .step-header { gap: 14px; flex-wrap: nowrap }
+  .step-header strong { font-size: 14px; min-width: 5.8em; white-space: nowrap }
   .restart { font-size: 12px; gap: 5px }
-  .progress-track { flex: 1; order: 0 }
+  .progress-track { flex: 1; min-width: 0; order: 0; gap: min(4px, 2%) }
   .progress-track i { height: 4px }
   .coach { flex-direction: row; align-items: flex-start }
   .coach h3 { font-size: 17px; margin: 0 0 4px; text-wrap: initial }
   .coach > div { flex: 1 }
   .coach h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px }
   .coach h3 span { margin-top: 0; font-size: .94em }
-  .lesson-body:has(.actions:empty) .coach { margin-block: auto }
-  .coach p { font-size: 14px; line-height: 1.43 }
-  .coach .opponent:first-child { margin-bottom: 5px }
-  .coach .opponent:last-child { margin-top: 5px }
+  .coach p { font-size: 14px; line-height: 1.35 }
+  .coach .opponent { margin-top: 4px }
   .coach.mistake p + p { margin-top: 3px }
   .actions { gap: 9px }
-  .actions button { height: 44px; border-radius: 12px }
+  .actions button { height: 44px; border-radius: 12px; white-space: normal; line-height: 1.2 }
   .finish-head { gap: 7px; flex-wrap: nowrap }
   .finish-head h2, .game-info h2 { font-size: 18px }
   .finish-head button { margin-left: auto; white-space: nowrap }
   .finish p, .game-info p { font-size: 14px }
   .finish-plan { min-height: 30px }
-  .game-panel { padding: 14px 15px }
+  .game-panel { padding: 14px 15px; container-type: inline-size }
   .game-info h2 { margin-bottom: 4px }
   .game-panel h3 { font-size: 14px; margin: 0 }
   .game-panel > div:has(.filters) { display: grid; grid-template-columns: 63px minmax(0, 1fr); align-items: center; gap: 6px }
@@ -182,15 +184,23 @@
   .catalog-tools .filters button { padding-inline: 8px; flex-grow: 1; font-size: 12px }
 }
 
-@media (max-width: 880px) and (orientation: portrait), (max-width: 580px) and (min-height: 521px) {
-  /* Give the board the remaining height after measuring the actual text.
-     Keep the same baseline height for ordinary replies and corrections. */
+@media (min-width: 541px) and (max-width: 880px) and (orientation: portrait) {
+  /* Keep the panel beside the board when the window is nearly square. */
+  .workspace { grid-template-areas: 'cover cover' 'play panel' }
+}
+@media (max-width: 880px) and (orientation: portrait) and (min-height: 900px),
+       (max-width: 880px) and (max-aspect-ratio: 3/4),
+       (max-width: 540px) and (orientation: portrait), (max-width: 540px) and (min-height: 521px) {
+  /* The board can grow to the full width. Extra space goes to the panel. */
   .workspace {
-    width: min(100vw - 24px, 680px); max-width: none; margin-block: 0; padding-block: 0 8px;
+    --field-width: min(100vw - 24px, 680px);
+    --panel-min: 228px;
+    width: var(--field-width); max-width: none; margin-block: 0; padding-block: 0 8px;
     height: calc(100dvh - var(--top) - var(--bottom) - var(--safe-top) - var(--safe-bottom) - 1px);
     max-height: calc(100vw + 360px);
     grid-template-areas: 'cover' 'play' 'panel'; grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto; gap: 5px;
+    grid-template-rows: auto minmax(0, calc(var(--field-width) + var(--tools-height))) minmax(var(--panel-min), 1fr);
+    gap: 5px;
   }
   .playfield {
     align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr);
@@ -198,37 +208,34 @@
   }
   .board-frame { container-type: size; display: grid; place-items: center; grid-template-columns: minmax(0, 1fr) }
   .board-frame .chessboard { width: min(100%, 100cqh) }
-  .training-panel { min-height: min(204px, 26dvh) }
-  .lesson-body, .finish { justify-content: space-between }
 }
-@media (min-width: 581px) and (max-width: 880px) and (orientation: portrait) {
+@media (min-width: 581px) and (max-width: 880px) and (orientation: portrait) and (min-height: 900px) {
   :root { --top: 60px; --bottom: 64px }
-  .workspace { gap: 10px; padding-bottom: 14px }
-  .cover { min-height: 90px; padding-left: 22px }
+  .workspace { --panel-min: 250px; gap: 10px; padding-bottom: 14px }
+  .cover { height: 90px; padding-left: 22px }
   .cover h1, .cover h1.long { font-size: 23px }
-  .lesson-body, .finish, .game-panel { padding: 12px 22px 18px; gap: 14px }
+  .lesson-body, .game-panel { padding: 12px 22px 18px; gap: 14px }
+  .finish { padding: 8px 22px 12px; gap: 6px }
   .coach-icon { display: grid }
   .coach h3 { font-size: 20px }
   .coach p { font-size: 16px }
   .actions button { height: 48px; font-size: 15px }
 }
-@media (max-width: 540px) and (max-height: 790px) {
+@media (max-width: 540px) and (max-height: 790px), (max-height: 899px) and (max-aspect-ratio: 3/4) {
   :root { --top: 46px; --bottom: 54px }
-  .workspace { gap: 4px; padding-bottom: 6px }
-  .cover { min-height: 64px; padding-block: 7px }
+  .workspace { --panel-min: 214px; --tools-height: 40px; gap: 4px; padding-bottom: 6px }
+  .cover { height: 64px; padding-block: 7px }
   .cover h1 { font-size: 18px }
   .cover .subtitle { min-height: 25px }
-  .board-tools { height: 40px }
   .board-tools .icon { height: 40px }
   .lesson-body, .finish, .game-panel { padding: 7px 13px 11px; gap: 7px }
   .coach h3 { font-size: 16px }
   .game-panel .filters button { height: 36px }
   .game-panel > div:has(.filters) { gap: 4px }
-  .training-panel { min-height: min(174px, 26dvh) }
 }
 @media (max-width: 370px) {
   :root { --wrap: calc(100vw - 20px) }
-  .workspace { width: calc(100vw - 16px) }
+  .workspace { --field-width: calc(100vw - 16px) }
   .brand { gap: 4px; font-size: 17px }
   .brand img { width: 31px; height: 31px }
   .mode-picker { font-size: 12px; gap: 4px; padding-inline: 3px }
@@ -251,16 +258,15 @@
        (max-width: 880px) and (orientation: landscape),
        (max-height: 520px) {
   :root { --top: 40px; --bottom: 50px }
-  .workspace { gap: 3px 12px; padding-bottom: 4px }
-  .cover { min-height: 51px; padding: 5px 52px 5px 12px }
+  .workspace { --panel-min: 198px; --tools-height: 36px; gap: 3px 12px; padding-bottom: 4px }
+  .cover { height: 51px; padding: 5px 52px 5px 12px }
   .cover h1, .cover h1.long { font-size: 16px }
   .cover .subtitle { min-height: 22px; font-size: 12px }
-  .board-tools, .board-tools .icon { height: 36px }
+  .board-tools .icon { height: 36px }
   .board-tools .icon { width: 34px }
   .board-tools .icon svg { width: 18px }
   .turn .side { display: none }
   .turn { font-size: 11px; white-space: nowrap }
-  .training-panel { min-height: min(141px, 25dvh) }
   .lesson-body, .finish, .game-panel { padding: 6px 12px 10px; gap: 6px }
   .step-header { margin-top: -3px; gap: 11px }
   .step-header strong, .finish-head button { font-size: 13px }
@@ -319,10 +325,6 @@
   .board-tools .icon { width: 32px }
   .board-tools .number { margin-left: 0 }
   .board-tools .half button { padding-inline: 3px }
-  .game-panel > div:has(.filters) { grid-template-columns: minmax(0, 1fr); gap: 2px }
-  .game-panel h3 { font-size: 12px }
-  .game-panel .filters button { height: 32px }
-  .game-actions { gap: 2px }
 }
 @media (orientation: portrait) and (max-width: 580px) and (max-height: 714px),
        (orientation: portrait) and (max-width: 580px) and (min-aspect-ratio: 1/2),
@@ -340,7 +342,7 @@
   }
   .mode-picker svg:first-child { display: none }
   .workspace { padding-top: 3px }
-  .workspace .cover { display: flex; min-height: 70px; padding: 4px 88px 4px 12px; gap: 0; align-items: flex-start }
+  .workspace .cover { display: flex; height: 70px; padding: 4px 88px 4px 12px; gap: 0; align-items: flex-start }
   .cover-meta { display: none }
   .cover h1, .cover h1.long { font-size: 16px; min-height: 30px; display: flex; align-items: center }
   .cover .subtitle { min-height: 30px; max-width: calc(100% - 14px) }
@@ -348,8 +350,6 @@
     top: 1px; right: 42px; width: 36px; height: 34px; transform: none; background: #101210c9; border-radius: 12px;
   }
   .cover button.icon:active { transform: scale(.97) }
-  .finish { gap: 4px }
-  .finish-links button { min-height: 30px }
 }
 @media (max-height: 360px) and (orientation: landscape),
        (max-width: 580px) and (orientation: portrait) and (max-height: 790px) {
@@ -359,44 +359,57 @@
   .coach.mistake > div { line-height: 1.15 }
   .coach.mistake p { font-size: 13px; line-height: 1.28 }
 }
+@media (max-width: 880px) and (max-height: 899px) and (orientation: portrait), (max-height: 360px) {
+  .finish { gap: 3px; padding-block: 4px 8px }
+  .finish-head button, .finish-links button { min-height: 32px }
+  .finish .coach h3 { font-size: 15px; margin-bottom: 2px }
+  .finish .coach p { font-size: 13px; line-height: 1.3 }
+  .finish-plan { min-height: 24px }
+}
 @media (max-width: 370px) and (max-height: 620px) and (orientation: portrait) {
   :root { --bottom: 46px }
+  /* Leave room for a 176px board even at 320 × 480. */
+  .workspace { --panel-min: clamp(138px, 100dvh - 342px, 178px) }
   .nav button { gap: 2px }
-}
-@media (max-width: 370px) and (max-height: 620px) and (orientation: portrait),
-       (max-width: 550px) and (max-height: 350px) and (orientation: landscape) {
-  .lesson-body:has(.mistake + .actions:not(:empty)) {
-    display: grid; grid-template-columns: minmax(0, 1fr) 40px; column-gap: 8px;
-  }
-  .lesson-body .step-header { grid-column: 1 / -1 }
-  .coach.mistake + .actions:not(:empty) { flex-direction: column-reverse; align-self: center; gap: 6px }
-  .coach.mistake + .actions button { font-size: 0; gap: 0; flex: none }
 }
 @media (max-width: 370px) and (max-height: 620px),
        (max-width: 600px) and (max-height: 360px) {
-  /* Keep both notes at full width. Share the first row with the controls. */
-  .lesson-body:has(.opponent) {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; padding-block: 4px 8px;
+  /* Keep controls in the same row for every type of feedback. */
+  .lesson-body {
+    display: grid; grid-template-columns: minmax(0, 1fr) 82px; grid-template-rows: 36px minmax(0, 1fr);
+    gap: 4px 6px; padding-block: 4px 8px;
   }
-  .lesson-body:has(.opponent) .step-header { grid-column: 1; margin: 0; gap: 6px; flex-wrap: nowrap }
-  .lesson-body:has(.opponent) .progress-track { min-width: 0; gap: 2px }
-  .lesson-body:has(.opponent) .restart { width: 34px; font-size: 0; gap: 0 }
-  .coach:has(.opponent) { grid-column: 1 / -1 }
-  .coach:has(.opponent) p { font-size: 13px; line-height: 1.26 }
-  .coach:has(.opponent) + .actions { grid-area: 1 / 2; gap: 6px }
-  .coach:has(.opponent) + .actions button { width: 38px; min-height: 36px; height: 36px; font-size: 0; gap: 0 }
-  .finish:has(.opponent) { gap: 2px; padding-block: 2px 6px }
+  .lesson-body .step-header { margin: 0; gap: 6px }
+  .lesson-body .progress-track { gap: min(2px, 2%) }
+  .lesson-body .restart { width: 34px; font-size: 0; gap: 0 }
+  .lesson-body .coach { grid-column: 1 / -1 }
+  .coach p { font-size: 13px; line-height: 1.26 }
+  .lesson-body .actions { grid-area: 1 / 2; gap: 6px }
+  .lesson-body .actions button { min-height: 36px; height: 36px; font-size: 0; gap: 0 }
+  .finish { gap: 2px; padding-block: 2px 6px }
   .finish .coach .opponent { margin-top: 2px }
-  .finish:has(.opponent) .finish-links button { min-height: 28px }
+  .finish .finish-links button { min-height: 28px }
   .finish .coach h3, .finish .coach p { font-size: 13px }
-  .finish-plan { font-size: 12px; min-height: 24px }
+  .finish-plan { font-size: 12px }
   .finish .coach > div { line-height: 1.15 }
 }
 @media (orientation: landscape) and (max-width: 550px) and (max-height: 350px) {
   /* Leave room for another wrapped line with different font metrics. */
-  .lesson-body:has(.opponent) { padding: 2px 8px 6px; row-gap: 2px }
-  .coach:has(.opponent) p { font-size: 12px; line-height: 1.25 }
-  .coach .opponent:first-child { margin-bottom: 2px }
-  .coach .opponent:last-child { margin-top: 2px }
-  .finish:has(.opponent) .finish-links svg { display: none }
+  .lesson-body { padding: 2px 8px 6px; row-gap: 2px }
+  .coach p { font-size: 12px; line-height: 1.25 }
+  .coach .opponent { margin-top: 2px }
+  .game-panel { padding-block: 3px }
+  .finish .finish-links svg { display: none }
+}
+@container (max-width: 270px) {
+  .game-panel > div:has(.filters) { grid-template-columns: minmax(0, 1fr); gap: 2px }
+  .game-panel h3 { font-size: 12px }
+  .game-panel .filters button { height: 32px; font-size: 12px; padding-inline: 3px }
+  .game-actions { gap: 2px }
+}
+@media (max-height: 520px) and (orientation: portrait) {
+  .game-panel { padding-block: 4px; gap: 4px }
+  .game-panel:has(.filters) .game-actions { flex-direction: row; align-items: center }
+  .game-panel .primary { white-space: normal; font-size: 13px; padding: 0 6px }
+  .game-panel .finish-links .icon { height: 32px }
 }

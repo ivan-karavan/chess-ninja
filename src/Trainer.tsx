@@ -50,19 +50,20 @@ function notation(text: string) {
     .map((part, j) => j % 2 ? <b key={j}>{part}</b> : part)
 }
 
-function Coach({ title, text, tone = '', next, opponent }: {
-  title: string; text: string; tone?: string; next?: ReactNode; opponent?: ReactNode
+function Coach({ title, text, tone = '', next, opponent, assessment }: {
+  title: string; text: string; tone?: string; next?: ReactNode; opponent?: ReactNode; assessment?: string
 }) {
   return <div className={'coach ' + tone} role="status" aria-live="polite">
     <span className="coach-icon">
       {tone === 'review' ? <History size={22}/> : tone === 'success' ? <Check/> :
         <img src="./ninja.svg" width="38" height="38" alt=""/>}
     </span>
-    <div>
-      {tone !== 'success' && opponent}
+    {/* A new explanation starts at the top even if the previous one was scrolled. */}
+    <div key={title + text}>
       <h3>{title}{next && <span>{next}</span>}</h3>
       {text.split('\n').map((row, i) => <p key={i}>{notation(row)}</p>)}
-      {tone === 'success' && opponent}
+      {opponent}
+      {assessment && <p className="assessment">{assessment}</p>}
     </div>
   </div>
 }
@@ -107,7 +108,6 @@ function Finish({ line, children }: { line: Line; children: (plan?: ReactNode) =
       {line.defence ? 'Как защититься' : line.guide?.continuation.length ? 'Как играть дальше' : 'Что решило партию'}
       <ChevronRight size={16}/>
     </button>)}
-    {line.guide && <p className="assessment">{line.guide.assessment}</p>}
     {details && <Sheet title="Итоги тренировки" onClose={() => setDetails(false)}>
       <p><strong>{s.correct} из {s.answers} с первой попытки</strong></p>
       <PositionPlan line={line} close={() => setDetails(false)}/>
@@ -207,7 +207,7 @@ export function Trainer() {
     if (own) {
       const next = complete ? plan : !user ? 'Ход соперника' : reveal && expected ? instruction(expected) : turn
       return <Coach tone="success" title={'Верно · ' + own.san} text={commentary(line, ownPly, own)}
-        next={next} opponent={opponent}/>
+        next={next} opponent={opponent} assessment={complete ? line.guide?.assessment : undefined}/>
     }
     if (!user) return <Coach title="Ход белых" text="Вы играете за чёрных."/>
     return <Coach title={turn} text={prompt(line, ply, s.mode)} opponent={opponent}/>

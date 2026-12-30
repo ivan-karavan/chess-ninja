@@ -2,8 +2,60 @@ import { test, expect, type Page } from '@playwright/test'
 
 const tap = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).tap()
 
+async function layout(page: Page, selectors: string[]) {
+  return page.evaluate(async selectors => {
+    await document.fonts.ready
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    return Object.fromEntries(selectors.map(selector => {
+      const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect()
+      return [selector, { x, y, width, height }]
+    }))
+  }, selectors)
+}
+
+test('hints, corrections, replies and review keep the board and controls in place', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.mode-picker').tap()
+  await tap(page, 'Практика')
+  const selectors = ['.cover', '.chessboard', '.board-tools', '.training-panel', '.step-header',
+    '.progress-track', '.restart', '.coach', '.actions .inspect', '.actions .primary']
+  const sizes = [[320,568],[360,640],[390,844],[480,320],[844,390],[600,740],[768,768],[768,1024],[1024,768],[1280,720]]
+  async function positions() {
+    // Let the pressed button return to its unscaled size.
+    await expect(page.locator('button:active')).toHaveCount(0)
+    const result = []
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      result.push(await layout(page, selectors))
+    }
+    return result
+  }
+  const initial = await positions()
+  async function check(state: string) {
+    const current = await positions()
+    for (const [i, size] of sizes.entries()) {
+      expect(current[i], state + ' ' + size.join('×')).toEqual(initial[i])
+    }
+  }
+  await tap(page, 'Подсказка')
+  await expect(page.locator('.move-arrow')).toBeVisible()
+  await check('hint')
+  for (const square of ['d2','d4']) await page.locator('[data-square="' + square + '"]').tap()
+  await expect(page.locator('.coach.mistake')).toBeVisible()
+  await check('correction')
+  await tap(page, 'Сыграть e4')
+  await expect(page.locator('.coach .opponent')).toContainText('e5')
+  await check('reply')
+  await tap(page, 'Подсказка')
+  await expect(page.getByRole('button', { name: 'Сыграть Nf3' })).toBeVisible()
+  await check('hint after reply')
+  await tap(page, 'Предыдущий ход')
+  await expect(page.locator('.coach.review')).toBeVisible()
+  await check('review')
+})
+
 async function fitsScreen(page: Page) {
-  const sizes = [[320,568],[390,664],[390,844],[480,320],[520,320],[568,320],[667,375],[768,1024],[1024,768],[1280,720]]
+  const sizes = [[320,568],[390,664],[390,844],[480,320],[520,320],[568,320],[667,375],[600,740],[768,1024],[1024,768],[1280,720]]
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height })
     const problems = await page.evaluate(async () => {
@@ -21,6 +73,8 @@ async function fitsScreen(page: Page) {
       for (const element of root.querySelectorAll('.chessboard,.training-panel,.coach,.evaluation,.actions,.game-actions,.finish-links')) {
         const rect = element.getBoundingClientRect()
         if (rect.bottom > bottom + 1 || rect.top < -1) issues.push(element.className + ' outside viewport')
+        if (element.scrollWidth > element.clientWidth + 1) issues.push(element.className + ' horizontal overflow')
+        if (element.matches('.evaluation') && element.scrollHeight > element.clientHeight + 1) issues.push('evaluation overflow')
       }
       const rail = root.querySelector('.notation')?.getBoundingClientRect()
       const move = root.querySelector('.notation .active')?.getBoundingClientRect()
@@ -76,6 +130,24 @@ test('a long pair of move explanations leaves room for the board and controls', 
     await page.setViewportSize({ width, height })
     await page.screenshot({ path: info.outputPath('reply-' + width + 'x' + height + '.png'), scale: 'css' })
   }
+  await page.setViewportSize({ width: 320, height: 568 })
+  const controls = ['.chessboard', '.board-tools', '.step-header', '.actions']
+  const before = await layout(page, controls)
+  const notes = coach.locator('div')
+  const end = await notes.evaluate(el => {
+    el.scrollTop = el.scrollHeight
+    return {
+      scroll: el.scrollTop,
+      visible: el.querySelector('.opponent')!.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1,
+    }
+  })
+  expect(end.scroll).toBeGreaterThan(0)
+  expect(end.visible).toBe(true)
+  expect(await layout(page, controls)).toEqual(before)
+  await tap(page, 'Предыдущий ход')
+  await expect(coach).toContainText('Просмотр')
+  expect(await notes.evaluate(el => el.scrollTop)).toBe(0)
+  expect(await layout(page, controls)).toEqual(before)
 })
 
 test('a trap ending in the opponent’s reply keeps the result, explanation and actions visible', async ({ page }) => {
@@ -183,6 +255,15 @@ test('mode choices and game setup from a lesson fit without scrolling', async ({
   await tap(page, 'Игра')
   await expect(page.getByRole('button', { name: 'Из позиции тренировки' })).toBeVisible()
   await fitsScreen(page)
+  await page.setViewportSize({ width: 360, height: 640 })
+  await tap(page, 'Начать партию')
+  const selectors = ['.chessboard', '.board-tools', '.game-info', '.game-actions']
+  const initial = await layout(page, selectors)
+  await tap(page, 'Подсказка')
+  await expect(page.locator('.move-arrow')).toBeVisible({ timeout: 15000 })
+  expect(await layout(page, selectors)).toEqual(initial)
+  await tap(page, 'Скрыть')
+  expect(await layout(page, selectors)).toEqual(initial)
 })
 
 test('the analysis board, selected move and save dialog fit without scrolling', async ({ page }) => {
@@ -201,6 +282,21 @@ test('the analysis board, selected move and save dialog fit without scrolling', 
   await tap(page, 'Закрыть')
   await tap(page, 'Закрыть')
   await expect(page.locator('.chessboard')).toHaveAttribute('data-ply', '2')
+})
+
+test('analysis keeps the board in place when the engine replies and book moves disappear', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await tap(page, 'Разбор')
+  const dialog = page.getByRole('dialog')
+  const selectors = ['.analysis-board .chessboard', '.analysis-tools', '.evaluation']
+  await expect(dialog.locator('.reply-list')).toBeVisible()
+  const initial = await layout(page, selectors)
+  await expect(dialog.getByText(/Глубина/)).toBeVisible({ timeout: 15000 })
+  expect(await layout(page, selectors)).toEqual(initial)
+  for (const square of ['a2','a4','h7','h5','a1','a3']) await dialog.locator('[data-square="' + square + '"]').tap()
+  await expect(dialog.locator('.reply-list')).toHaveCount(0)
+  expect(await layout(page, selectors)).toEqual(initial)
 })
 
 test('the import form and the board with a long game name fit without scrolling', async ({ page }) => {
