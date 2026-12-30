@@ -392,3 +392,11 @@
   .finish-plan { font-size: 12px; min-height: 24px }
   .finish .coach > div { line-height: 1.15 }
 }
+@media (orientation: landscape) and (max-width: 550px) and (max-height: 350px) {
+  /* Leave room for another wrapped line with different font metrics. */
+  .lesson-body:has(.opponent) { padding: 2px 8px 6px; row-gap: 2px }
+  .coach:has(.opponent) p { font-size: 12px; line-height: 1.25 }
+  .coach .opponent:first-child { margin-bottom: 2px }
+  .coach .opponent:last-child { margin-top: 2px }
+  .finish:has(.opponent) .finish-links svg { display: none }
+}
