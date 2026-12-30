@@ -173,6 +173,9 @@ a, .text-button, .file { color: var(--accent) }
 .coach h3 span { display: block; color: var(--ink); font-weight: 720; font-size: .9em; margin-top: 4px }
 .coach p { font-size: 15px; color: #ced2ce; font-weight: 540 }
 .coach p b { color: #ff926e; white-space: nowrap }
+.coach .opponent strong { color: #ff9977; white-space: nowrap; margin-right: .25em }
+.coach .opponent:first-child { margin-bottom: 10px }
+.coach .opponent:last-child { margin-top: 10px }
 .coach.success h3, .coach.success .coach-icon { color: var(--positive) }
 .coach.success .coach-icon { border-color: #466145; background: #293829 }
 .coach.mistake h3 { color: #ff987d }

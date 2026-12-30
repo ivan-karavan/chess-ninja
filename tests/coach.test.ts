@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Chess } from 'chess.js'
+import { replies } from '../src/data/replies.ts'
 import { byId, lessons, lines, traps } from '../src/library.ts'
 import { commentary, identify } from '../src/coach.ts'
 
@@ -8,6 +9,81 @@ function played(moves: string) {
   const b = new Chess()
   return moves.split(' ').map(m => b.move(m)).at(-1)!
 }
+
+test('the opponent can take the bait or avoid it at the very same fork', () => {
+  const prefix = 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 '
+  const capture = commentary(byId.get('fegatello/liver')!, 9, played(prefix + 'Nxd5'))
+  assert.match(capture, /ловушк/i)
+  assert.doesNotMatch(capture, /f7/)
+  const defence = commentary(byId.get('fegatello/polerio')!, 9, played(prefix + 'Na5'))
+  assert.match(defence, /слон/)
+  assert.match(defence, /избега|обход|уходят от|не попада/)
+  assert.doesNotMatch(defence, /b5/)
+})
+
+test('taking the queen, not merely playing the opening, springs the mating trap', () => {
+  const stafford = byId.get('trap/stafford')!
+  const accepted = commentary(stafford, 6, played('e4 e5 Nf3 Nf6 Nxe5 Nc6 Nxc6'))
+  assert.match(accepted, /гамбит/)
+  assert.doesNotMatch(accepted, /ошибк|ловушк/i)
+  const greedy = commentary(stafford, 12, played('e4 e5 Nf3 Nf6 Nxe5 Nc6 Nxc6 dxc6 d3 Bc5 Bg5 Nxe4 Bxd8'))
+  assert.match(greedy, /ловушк/i)
+  assert.match(greedy, /ферз/)
+  assert.doesNotMatch(greedy, /f2/)
+})
+
+test('an unconventional retreat has a reason and is not automatically a mistake', () => {
+  const line = byId.get('italian/hungarian')!
+  const note = commentary(line, 9, played('e4 e5 Nf3 Nc6 Bc4 Be7 d4 d6 d5 Nb8'))
+  assert.match(note, /необычн|нестандартн/i)
+  assert.match(note, /кон[яью]|конь/i)
+  assert.doesNotMatch(note, /ошибк|ловушк|d3/i)
+})
+
+test('outside the repertoire the coach describes the other side without borrowing a trap or the next move', () => {
+  const moves = 'e4 d5 exd5 Nf6 c4 Nxd5'.split(' ')
+  const line = { ...lessons[0], kind: 'custom' as const, course: 'custom', moves: [...moves, 'd4'], notes: [] }
+  const note = commentary(line, 5, played(moves.join(' ')))
+  assert.match(note, /пешк|конь/i)
+  assert.doesNotMatch(note, /ловушк|забираем|атакуем|контролируем|d4/i)
+})
+
+test('a personal continuation can make a shared opponent note give away the answer', () => {
+  const prefix = 'e4 e5 Nf3 Nc6'
+  const line = { ...lessons[0], kind: 'custom' as const, course: 'custom', notes: [] }
+  const explain = (next: string) => commentary({ ...line, moves: [...prefix.split(' '), next] }, 3, played(prefix))
+  assert.match(explain('Bc4'), /защищает.*e5/)
+  assert.doesNotMatch(explain('Nxe5'), /e5/)
+  assert.match(explain('Nxe5'), /d4/)
+})
+
+test('an opponent en passant capture explains why our pawn disappeared', () => {
+  const prefix = 'e4 a6 e5 d5 exd6'
+  const line = { ...lessons[0], side: 'b' as const, moves: prefix.split(' '), course: 'custom', notes: [] }
+  assert.match(commentary(line, 4, played(prefix)), /соперник.*взял.*d5.*на проходе/i)
+})
+
+test('all lesson and trap replies have a matching explanation without giving away the next move', () => {
+  const covered = new Set<string>()
+  for (const line of [...lessons, ...traps]) {
+    const board = new Chess()
+    for (const [ply, san] of line.moves.entries()) {
+      const move = board.move(san)
+      if (move.color === line.side) continue
+      const key = line.moves.slice(0, ply + 1).join(' ')
+      const note = commentary(line, ply, move)
+      assert.ok(replies[key]?.trim(), 'Missing opponent note for ' + key)
+      assert.equal(note, replies[key], line.id + ' ' + key)
+      const next = line.moves[ply + 1]
+      if (next) {
+        const destination = next.match(/[a-h][1-8]/g)?.at(-1)
+        assert.ok(!note.includes(destination ?? 'рокировк'), key + ' gives away ' + next)
+      }
+      covered.add(key)
+    }
+  }
+  assert.deepEqual(new Set(Object.keys(replies)), covered)
+})
 
 test('the coach reuses notes only while the guided prefix still matches', () => {
   const italian = byId.get('italian/quiet')!

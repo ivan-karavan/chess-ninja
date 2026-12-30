@@ -8,6 +8,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           variations: ['./src/data/book.json'],
+          replies: ['./src/data/replies.ts'],
           white: ['./src/data/white.ts'],
           black: ['./src/data/black.ts'],
         },

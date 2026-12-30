@@ -1,4 +1,5 @@
 import { Chess, SQUARES, type Move, type PieceSymbol, type Square } from 'chess.js'
+import { replies } from './data/replies.ts'
 import { byCourse, type Line, lessons } from './library.ts'
 
 const targetName: Record<PieceSymbol, string> = {
@@ -62,24 +63,34 @@ export function commentary(line: Line, ply: number, move: Move) {
   // After a deviation the player retries this position. After a correct
   // move the note stays visible while they work out their next move.
   const correct = san === line.moves[ply]
-  const pending = color === line.side ? line.moves[correct ? ply + 2 : ply] : undefined
+  const opponent = color !== line.side
+  const pending = opponent ? line.moves[ply + 1] : line.moves[correct ? ply + 2 : ply]
   const destination = pending?.match(/[a-h][1-8]/g)?.at(-1) as Square | undefined
   const castleNext = pending?.startsWith('O-O')
-  if (color === line.side && ply >= line.start) {
+  // A personal variation can follow a lesson but ask for a different answer.
+  const canShare = (text: string) => !(destination && text.includes(destination))
+    && !(castleNext && /рокир|O-O/i.test(text))
+  if (opponent) {
+    const key = line.moves.slice(0, ply).concat(san).join(' ')
+    const note = replies[key]
+    if (note && canShare(note)) return note
+  } else if (ply >= line.start) {
     const note = correct && line.notes[Math.floor((ply - line.start) / 2)]
     if (note) return note
     if (line.kind !== 'trap') {
       const guide = byCourse.get(line.course)?.lessons.find(l => matches(line, ply, san, l))
       const shared = guide?.notes[Math.floor(ply / 2)]
-      if (shared && !(destination && shared.includes(destination)) && !(castleNext && shared.includes('рокировк'))) {
-        return shared
-      }
+      if (shared && canShare(shared)) return shared
     }
   }
-  if (san.endsWith('#')) return 'Это мат. У соперника нет защиты от шаха.'
-  if (move.isEnPassant()) return 'Пешку с ' + to[0] + from[1] + ' можно взять на проходе только сейчас, сразу после её хода на два поля.'
+  if (san.endsWith('#')) return 'Это мат. Защититься от шаха уже нельзя.'
+  if (move.isEnPassant()) {
+    const square = to[0] + from[1]
+    if (opponent) return 'Соперник взял пешку с ' + square + ' на проходе. Это возможно только сразу после её двойного шага.'
+    return 'Пешку с ' + square + ' можно взять на проходе только сейчас, сразу после её хода на два поля.'
+  }
   const board = new Chess(move.after)
-  if (color === line.side && !correct) {
+  if (!opponent && !correct) {
     if (move.promotion && /[+#]$/.test(line.moves[ply]) && !san.endsWith('+')) {
       return 'Превращение в ' + targetName[move.promotion] + ' не даёт шаха. У соперника есть время на защиту.'
     }
@@ -94,10 +105,12 @@ export function commentary(line: Line, ply: number, move: Move) {
   const targets = board.board().flat().filter(p => p && p.color !== color && hits(p.square))
   const [a, b] = targets.filter(p => p?.type !== 'p')
   if (a && b) return 'Под ударом сразу две фигуры на ' + a.square + ' и ' + b.square + '.'
-  if (san.endsWith('+')) return 'Шах вынуждает соперника сначала защитить короля.'
-  if (a) return 'С поля ' + to + ' атакуем ' + targetName[a.type] + ' на ' + a.square + '.'
-  if (move.captured) return 'Забираем ' + targetName[move.captured] + ' на ' + to + '.'
-  if (targets[0]) return 'С поля ' + to + ' атакуем пешку ' + targets[0].square + '.'
+  if (san.endsWith('+')) return opponent ? 'Шах. Сначала нужно защитить короля.'
+    : 'Шах вынуждает соперника сначала защитить короля.'
+  const attack = 'С поля ' + to + (opponent ? ' соперник атакует ' : ' атакуем ')
+  if (a) return attack + targetName[a.type] + ' на ' + a.square + '.'
+  if (move.captured) return (opponent ? 'Соперник забирает ' : 'Забираем ') + targetName[move.captured] + ' на ' + to + '.'
+  if (targets[0]) return attack + 'пешку ' + targets[0].square + '.'
 
   const back = color === 'w' ? '1' : '8'
   const controls = center.filter(hits)
@@ -114,7 +127,8 @@ export function commentary(line: Line, ply: number, move: Move) {
       return 'Пешка ' + control + 'открывает выход слону ' + bishop + '.'
     }
   }
-  if (controls.length) return 'С поля ' + to + ' контролируем ' + controls.join(' и ') + ' в центре.'
+  const control = 'С поля ' + to + (opponent ? ' соперник контролирует ' : ' контролируем ')
+  if (controls.length) return control + controls.join(' и ') + ' в центре.'
   if (piece === 'b' && ['b2', 'g2', 'b7', 'g7'].includes(to)) return 'Слон занимает большую диагональ и смотрит в сторону центра.'
   if (!castleNext && from !== destination && from[1] === back && 'fg'.includes(from[0]) && board.getCastlingRights(color).k) {
     return 'Поле ' + from + ' освобождается для короткой рокировки.'
@@ -123,5 +137,5 @@ export function commentary(line: Line, ply: number, move: Move) {
     return 'Пешка на ' + to + ' прикрывает соседнее поле по диагонали.'
   }
   const squares = SQUARES.filter(hits).slice(0, 2)
-  return 'С поля ' + to + ' контролируем ' + squares.join(' и ') + '.'
+  return control + squares.join(' и ') + '.'
 }

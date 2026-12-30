@@ -59,6 +59,39 @@ test('a correction and the last successful move stay readable above the phone co
   }
 })
 
+test('a long pair of move explanations leaves room for the board and controls', async ({ page }, info) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Итальянская партия' })).toBeVisible()
+  await page.addInitScript(() => {
+    const profile = JSON.parse(localStorage.getItem('chess-ninja-v1')!)
+    Object.assign(profile.session, { id: 'ponziani/advance', ply: 10, answers: 5, correct: 5 })
+    localStorage.setItem('chess-ninja-v1', JSON.stringify(profile))
+  })
+  await page.reload()
+  const coach = page.getByRole('status')
+  await expect(coach).toContainText('Верно · d5')
+  await expect(coach).toContainText('Чёрные · Ne7')
+  await fitsScreen(page)
+  for (const [width, height] of [[320,568],[390,844],[480,320]]) {
+    await page.setViewportSize({ width, height })
+    await page.screenshot({ path: info.outputPath('reply-' + width + 'x' + height + '.png'), scale: 'css' })
+  }
+})
+
+test('a trap ending in the opponent’s reply keeps the result, explanation and actions visible', async ({ page }) => {
+  await page.goto('/#traps')
+  await page.getByRole('button', { name: /Размен ферзей с шахом/ }).tap()
+  for (const [from, to, reply] of [['e8', 'f7', 'Qxd8'], ['f8', 'b4', 'Qd2'], ['b4', 'd2', 'Nxd2']]) {
+    for (const square of [from, to]) await page.locator('[data-square="' + square + '"]').tap()
+    await expect(page.locator('.notation .active')).toHaveText(reply)
+  }
+  await expect(page.getByRole('heading', { name: 'Ловушка решена' })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('Верно · Bxd2+')
+  await expect(page.getByRole('status')).toContainText('Белые · Nxd2')
+  await expect(page.getByRole('button', { name: 'Итоги тренировки' })).toContainText('3 из 3')
+  await fitsScreen(page)
+})
+
 test('a named alternative and both move explanations fit on a short landscape screen', async ({ page }) => {
   await page.goto('/#openings')
   await page.locator('.card-load').filter({ hasText: 'Защита Каро' }).tap()

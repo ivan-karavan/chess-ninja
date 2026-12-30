@@ -45,18 +45,24 @@ function Cover({ line }: { line: Line }) {
   </section>
 }
 
-function Coach({ title, text, tone = '', next }: { title: string; text: string; tone?: string; next?: ReactNode }) {
+function notation(text: string) {
+  return text.split(/\b((?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)(?:[+#])?)/g)
+    .map((part, j) => j % 2 ? <b key={j}>{part}</b> : part)
+}
+
+function Coach({ title, text, tone = '', next, opponent }: {
+  title: string; text: string; tone?: string; next?: ReactNode; opponent?: ReactNode
+}) {
   return <div className={'coach ' + tone} role="status" aria-live="polite">
     <span className="coach-icon">
       {tone === 'review' ? <History size={22}/> : tone === 'success' ? <Check/> :
         <img src="./ninja.svg" width="38" height="38" alt=""/>}
     </span>
     <div>
+      {tone !== 'success' && opponent}
       <h3>{title}{next && <span>{next}</span>}</h3>
-      {text.split('\n').map((row, i) => <p key={i}>
-        {row.split(/\b((?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)(?:[+#])?)/g)
-          .map((part, j) => j % 2 ? <b key={j}>{part}</b> : part)}
-      </p>)}
+      {text.split('\n').map((row, i) => <p key={i}>{notation(row)}</p>)}
+      {tone === 'success' && opponent}
     </div>
   </div>
 }
@@ -176,9 +182,12 @@ export function Trainer() {
   }
 
   function instructions(plan?: ReactNode) {
+    const theirs = last && last.color !== line.side
+    const hideReply = s.mode === 'exam' && !complete
     if (!live) {
       return <Coach tone="review" title={last ? 'Просмотр · ' + last.san : 'Начальная позиция'}
-        text={last ? commentary(line, ply - 1, last) : 'Листайте ходы стрелками под доской.'}/>
+        text={!last ? 'Листайте ходы стрелками под доской.' : theirs && hideReply
+          ? 'Разбор ответа соперника будет доступен после экзамена.' : commentary(line, ply - 1, last)}/>
     }
     if (wrong && expected) {
       const alternative = identify(line, ply, wrong.san)
@@ -188,15 +197,20 @@ export function Trainer() {
       return <Coach tone="mistake" title={title} text={tried + correction}/>
     }
     const turn = chess.isCheck() ? 'Шах! Ваш ход' : 'Ваш ход'
+    const opponent = theirs && !hideReply && <p className="opponent">
+      <strong>{last.color === 'w' ? 'Белые' : 'Чёрные'} · {last.san}</strong>{' '}
+      {notation(commentary(line, ply - 1, last))}
+    </p>
     if (reveal && expected && (s.hint || !own)) {
-      return <Coach title={instruction(expected)} text={commentary(line, ply, expected)}/>
+      return <Coach title={instruction(expected)} text={commentary(line, ply, expected)} opponent={opponent}/>
     }
     if (own) {
       const next = complete ? plan : !user ? 'Ход соперника' : reveal && expected ? instruction(expected) : turn
-      return <Coach tone="success" title={'Верно · ' + own.san} text={commentary(line, ownPly, own)} next={next}/>
+      return <Coach tone="success" title={'Верно · ' + own.san} text={commentary(line, ownPly, own)}
+        next={next} opponent={opponent}/>
     }
     if (!user) return <Coach title="Ход белых" text="Вы играете за чёрных."/>
-    return <Coach title={turn} text={prompt(line, ply, s.mode)}/>
+    return <Coach title={turn} text={prompt(line, ply, s.mode)} opponent={opponent}/>
   }
 
   const initial = s.start === 0 || !line.start
