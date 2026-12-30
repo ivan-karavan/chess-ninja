@@ -13,46 +13,39 @@ async function layout(page: Page, selectors: string[]) {
   }, selectors)
 }
 
-test('hints, corrections, replies and review keep the board and controls in place', async ({ page }) => {
-  await page.goto('/')
-  await page.locator('.mode-picker').tap()
-  await tap(page, 'Практика')
-  const selectors = ['.cover', '.chessboard', '.board-tools', '.training-panel', '.step-header',
-    '.progress-track', '.restart', '.coach', '.actions .inspect', '.actions .primary']
-  const sizes = [[320,568],[360,640],[390,844],[480,320],[844,390],[600,740],[768,768],[768,1024],[1024,768],[1280,720]]
-  async function positions() {
-    // Let the pressed button return to its unscaled size.
-    await expect(page.locator('button:active')).toHaveCount(0)
-    const result = []
-    for (const [width, height] of sizes) {
-      await page.setViewportSize({ width, height })
-      result.push(await layout(page, selectors))
+const trainingSizes = [[320,568],[360,640],[390,844],[480,320],[844,390],[600,740],[768,768],[768,1024],[1024,768],[1280,720]]
+for (const [width, height] of trainingSizes) {
+  test(`hints and feedback keep the board and controls in place at ${width}×${height}`, async ({ page }) => {
+    await page.goto('/')
+    await page.locator('.mode-picker').tap()
+    await tap(page, 'Практика')
+    await page.setViewportSize({ width, height })
+    const selectors = ['.cover', '.chessboard', '.board-tools', '.training-panel', '.step-header',
+      '.progress-track', '.restart', '.coach', '.actions .inspect', '.actions .primary']
+    const initial = await layout(page, selectors)
+    async function check(state: string) {
+      // Let the pressed button return to its unscaled size.
+      await expect(page.locator('button:active')).toHaveCount(0)
+      expect(await layout(page, selectors), state).toEqual(initial)
     }
-    return result
-  }
-  const initial = await positions()
-  async function check(state: string) {
-    const current = await positions()
-    for (const [i, size] of sizes.entries()) {
-      expect(current[i], state + ' ' + size.join('×')).toEqual(initial[i])
-    }
-  }
-  await tap(page, 'Подсказка')
-  await expect(page.locator('.move-arrow')).toBeVisible()
-  await check('hint')
-  for (const square of ['d2','d4']) await page.locator('[data-square="' + square + '"]').tap()
-  await expect(page.locator('.coach.mistake')).toBeVisible()
-  await check('correction')
-  await tap(page, 'Сыграть e4')
-  await expect(page.locator('.coach .opponent')).toContainText('e5')
-  await check('reply')
-  await tap(page, 'Подсказка')
-  await expect(page.getByRole('button', { name: 'Сыграть Nf3' })).toBeVisible()
-  await check('hint after reply')
-  await tap(page, 'Предыдущий ход')
-  await expect(page.locator('.coach.review')).toBeVisible()
-  await check('review')
-})
+
+    await tap(page, 'Подсказка')
+    await expect(page.locator('.move-arrow')).toBeVisible()
+    await check('hint')
+    for (const square of ['d2','d4']) await page.locator('[data-square="' + square + '"]').tap()
+    await expect(page.locator('.coach.mistake')).toBeVisible()
+    await check('correction')
+    await tap(page, 'Сыграть e4')
+    await expect(page.locator('.coach .opponent')).toContainText('e5')
+    await check('reply')
+    await tap(page, 'Подсказка')
+    await expect(page.getByRole('button', { name: 'Сыграть Nf3' })).toBeVisible()
+    await check('hint after reply')
+    await tap(page, 'Предыдущий ход')
+    await expect(page.locator('.coach.review')).toBeVisible()
+    await check('review')
+  })
+}
 
 async function fitsScreen(page: Page) {
   const sizes = [[320,568],[390,664],[390,844],[480,320],[520,320],[568,320],[667,375],[600,740],[768,1024],[1024,768],[1280,720]]
