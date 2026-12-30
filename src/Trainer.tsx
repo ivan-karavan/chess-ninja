@@ -1,28 +1,38 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Bookmark, Bot, Check, ChevronDown, ChevronRight, CircleCheck, History, Info, Lightbulb,
-  Play, RotateCcw, ScanSearch, Zap } from 'lucide-react'
+import { ArrowLeft, Bookmark, Bot, Check, ChevronDown, ChevronRight, CircleCheck, Ellipsis, History, Info, Lightbulb,
+  Play, RotateCcw, ScanSearch, Settings, Zap } from 'lucide-react'
 import type { Move } from 'chess.js'
 import { Board } from './Board.tsx'
 import { PositionPlan } from './Catalog.tsx'
 import { commentary, identify } from './coach.ts'
 import { names } from './Pieces.tsx'
-import { BoardTools, ModeChoices, Sheet, Side, opposite } from './UI.tsx'
+import { BoardTools, ModeChoices, ModePicker, Navigation, Sheet, Side, opposite } from './UI.tsx'
 import { byCourse, studyLines, traps, type Line } from './library.ts'
 import { feedback, useApp } from './store.ts'
 import { answer, getLine, giveHint, isUserTurn, recordGuidance, replay, reply, shouldReveal, trainingName, type Mode } from './training.ts'
 
-function Cover({ line }: { line: Line }) {
-  const { p, show, go, star } = useApp()
+function Favorite({ line }: { line: Line }) {
+  const { p, star } = useApp()
+  const favorite = p.stars.includes(line.course)
+  return <button className={'favorite icon' + (favorite ? ' active' : '')}
+    aria-label={favorite ? 'Убрать из избранного' : 'В избранное'} aria-pressed={favorite} onClick={() => star(line.course)}>
+    <Bookmark size={19} fill={favorite ? 'currentColor' : 'none'}/>
+  </button>
+}
+
+function Cover({ line, step, turns }: { line: Line; step: number; turns: number }) {
+  const { p, show, go } = useApp()
   const course = byCourse.get(line.course)
   const isTrap = line.kind === 'trap'
   const active = p.session.ply < line.moves.length
   const name = active || line.kind === 'book' ? trainingName(p, line) : line.name
-  const favorite = p.stars.includes(line.course)
   // Imported file names can be several lines tall. Keep the full name in the list.
   const personalTitle = !course && name.length > 36 ? 'Вариант №' + (p.custom.indexOf(line) + 1) : name
   const title = !course ? personalTitle : isTrap ? name : course.title
   const subtitle = isTrap ? course!.title : !course ? 'Мои варианты' : name
   return <section className="cover">
+    <button className="lesson-back icon" aria-label={isTrap ? 'Ловушки' : 'Дебюты'}
+      onClick={() => go(isTrap ? 'traps' : 'openings')}><ArrowLeft size={21}/></button>
     <div className="cover-meta">
       {isTrap && <span className="trap-tag"><Zap size={14}/> Ловушка</span>}
       <Side side={line.side}/>
@@ -34,14 +44,14 @@ function Cover({ line }: { line: Line }) {
         show({ course: course.id })
       }}>{title}</button>
     </h1>
-    <button className="subtitle" title={isTrap ? 'Все ловушки' : 'Выбрать вариант'}
+    <button className="subtitle" aria-label={subtitle} title={isTrap ? 'Все ловушки' : 'Выбрать вариант'}
       onClick={() => isTrap ? go('traps') : show('lines')}>
       <span>{subtitle}</span><ChevronDown size={16}/>
     </button>
-    {course && <button className={'favorite icon' + (favorite ? ' active' : '')}
-      aria-label={favorite ? 'Убрать из избранного' : 'В избранное'} aria-pressed={favorite} onClick={() => star(course.id)}>
-      <Bookmark size={19} fill={favorite ? 'currentColor' : 'none'}/>
-    </button>}
+    {course && <Favorite line={line}/>}
+    <span className="lesson-count" aria-label={`Ход ${step} из ${turns}`}>{step} / {turns}</span>
+    <button className="lesson-more icon" aria-label="Меню тренировки" aria-haspopup="dialog"
+      onClick={() => show('lesson')}><Ellipsis size={22}/></button>
   </section>
 }
 
@@ -149,6 +159,8 @@ export function Trainer() {
   const wrong = legal.find(m => m.san === s.wrong)
   const reveal = live && shouldReveal(p)
   const arrow = reveal && (s.mode !== 'learn' || settings.arrows)
+  const turn = chess.isCheck() ? 'Шах! Ваш ход' : 'Ваш ход'
+  const next = !live ? 'Просмотр' : !user ? 'Ход соперника' : reveal && expected && own && !s.hint && !wrong ? instruction(expected) : turn
   const jump = (i: number) => setCursor(i >= s.ply ? null : Math.max(0, i))
 
   useEffect(() => {
@@ -196,7 +208,6 @@ export function Trainer() {
       const correction = reveal ? '\nСыграйте ' + expected.san + '. ' + commentary(line, ply, expected) : ''
       return <Coach tone="mistake" title={title} text={tried + correction}/>
     }
-    const turn = chess.isCheck() ? 'Шах! Ваш ход' : 'Ваш ход'
     const opponent = theirs && !hideReply && <p className="opponent">
       <strong>{last.color === 'w' ? 'Белые' : 'Чёрные'} · {last.san}</strong>{' '}
       {notation(commentary(line, ply - 1, last))}
@@ -205,18 +216,21 @@ export function Trainer() {
       return <Coach title={instruction(expected)} text={commentary(line, ply, expected)} opponent={opponent}/>
     }
     if (own) {
-      const next = complete ? plan : !user ? 'Ход соперника' : reveal && expected ? instruction(expected) : turn
       return <Coach tone="success" title={'Верно · ' + own.san} text={commentary(line, ownPly, own)}
-        next={next} opponent={opponent} assessment={complete ? line.guide?.assessment : undefined}/>
+        next={complete ? plan : next} opponent={opponent} assessment={complete ? line.guide?.assessment : undefined}/>
     }
     if (!user) return <Coach title="Ход белых" text="Вы играете за чёрных."/>
     return <Coach title={turn} text={prompt(line, ply, s.mode)} opponent={opponent}/>
   }
 
   const initial = s.start === 0 || !line.start
-  return <main className="workspace">
+  const restart = <button className="restart" aria-label="Начать заново" title="Начать заново" onClick={() => start(line, s.mode, 0)}>
+    <RotateCcw size={17}/>{initial ? 'Сначала' : 'С хода 1'}
+  </button>
+  const tools = <BoardTools flip={() => setFlip(v => !v)} ply={ply} live={s.ply} moves={line.moves.slice(0, s.ply)} jump={jump}/>
+  return <main className="workspace lesson">
     <aside className="lesson-info">
-      <Cover line={line}/>
+      <Cover line={line} step={step} turns={turns}/>
       <section className="mode-panel">
         <h2>Режим тренировки</h2>
         <ModeChoices/>
@@ -228,20 +242,19 @@ export function Trainer() {
           locked={!user || !live || complete} side={flip ? opposite(line.side) : line.side} settings={settings} ply={ply}
           onMove={submit}/>
       </div>
-      <BoardTools flip={() => setFlip(v => !v)} ply={ply} live={s.ply} moves={line.moves.slice(0, s.ply)} jump={jump}/>
+      {tools}
     </div>
     <section className="training-panel">
       {complete && live ? <Finish line={line}>{instructions}</Finish> :
         <div className="lesson-body">
           <div className="step-header">
             <strong>Ход {step} <span>из {turns}</span></strong>
+            <span className="lesson-turn">{next}</span>
             <div className="progress-track" aria-hidden="true">
               {Array.from({ length: Math.min(turns, 36) }, (_, i) =>
                 <i className={i < Math.ceil(step * Math.min(turns, 36) / turns) ? 'lit' : ''} key={i}/>)}
             </div>
-            <button className="restart" aria-label="Начать заново" title="Начать заново" onClick={() => start(line, s.mode, 0)}>
-              <RotateCcw size={17}/>{initial ? 'Сначала' : 'С хода 1'}
-            </button>
+            {restart}
           </div>
           {instructions()}
           <div className="actions">
@@ -251,12 +264,22 @@ export function Trainer() {
                 show({ analysis: line.moves.slice(0, ply), side: line.side })
               }}><ScanSearch size={18}/>Разбор</button>}
             {!live ? <button className="primary" aria-label="Вернуться к партии" onClick={() => setCursor(null)}>К партии<ChevronRight/></button>
-              : s.mode !== 'exam' && <button className="primary" disabled={!user} onClick={hint}>
+              : s.mode !== 'exam' && <button className="primary lesson-hint" disabled={!user} onClick={hint}>
                 {reveal && expected ? <><Play size={16} fill="currentColor"/>Сыграть {expected.san}</>
                   : <><Lightbulb size={19}/>Подсказка</>}
               </button>}
           </div>
         </div>}
     </section>
+    {sheet === 'lesson' && <Sheet title="Тренировка" className="lesson-menu">
+      <div className="lesson-options">
+        <ModePicker/>
+        {byCourse.has(line.course) && <Favorite line={line}/>}
+        <button className="icon" aria-label="Настройки" onClick={() => show('settings')}><Settings size={21}/></button>
+      </div>
+      {tools}
+      {restart}
+      <Navigation className="lesson-sections"/>
+    </Sheet>}
   </main>
 }

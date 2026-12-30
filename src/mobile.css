@@ -94,7 +94,7 @@
   .cover-meta::after { content: ''; width: 1px; height: 13px; background: #ffffff55 }
   .trap-tag, .game .cover-meta { display: none }
   .favorite, .cover .export { top: 50%; transform: translateY(-50%); right: 10px }
-  .cover button.icon:active { transform: translateY(-50%) scale(.97) }
+  .cover button:is(.favorite, .export):active { transform: translateY(-50%) scale(.97) }
   .favorite svg { width: 17px }
   .subtitle { font-size: 13px; min-height: 28px }
   .chessboard { border-radius: 12px }
@@ -412,4 +412,97 @@
   .game-panel:has(.filters) .game-actions { flex-direction: row; align-items: center }
   .game-panel .primary { white-space: normal; font-size: 13px; padding: 0 6px }
   .game-panel .finish-links .icon { height: 32px }
+}
+
+.lesson-back, .lesson-more, .lesson-count, .lesson-turn { display: none }
+.actions .lesson-hint:not(:disabled) { background: #382921; color: #ff9b7c }
+.lesson-options, .lesson-sections { display: flex; align-items: center; gap: 6px }
+.lesson-options .mode-picker { display: flex; margin-right: auto }
+.lesson-options .favorite { position: static; transform: none }
+.lesson-menu .restart { width: 100%; height: 44px; background: var(--raised); margin-block: 10px 16px }
+.lesson-sections { border-top: 1px solid var(--stroke); padding-top: 14px; gap: 0 }
+.lesson-sections button { flex: 1; flex-direction: column; font-size: 11px; gap: 5px; min-height: 44px }
+.lesson-sections [aria-current] { color: var(--accent) }
+
+@media (max-width: 540px) and (orientation: portrait) {
+  #root:has(.lesson) { padding-bottom: var(--safe-bottom) }
+  #root:has(.lesson) > .top { display: none }
+  /* Reserve the same board and toolbar rows across moves. Exceptionally long
+     text can grow the page instead of scrolling inside the explanation. */
+  .workspace.lesson {
+    --available: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+    --heading: 48px; --status: 40px; --controls: 62px; --notes: 181px;
+    --square: min(var(--field-width), max(55vw, var(--available) - var(--heading) - var(--status) - var(--controls) - var(--notes)));
+    height: auto; min-height: var(--available); max-height: none; gap: 0; padding: 0;
+    grid-template-areas: 'cover cover' 'notes notes' 'status status' 'board board' 'history buttons';
+    grid-template-columns: 100px minmax(0, 1fr);
+    grid-template-rows: var(--heading) minmax(min-content, 1fr) var(--status) var(--square) var(--controls);
+  }
+  .lesson .playfield, .lesson .training-panel, .lesson .lesson-body, .lesson .finish { display: contents }
+  .lesson .lesson-info .cover {
+    display: flex; flex-direction: row; align-items: center; justify-content: start; gap: 0;
+    height: var(--heading); padding: 0; background: none; box-shadow: none;
+  }
+  .lesson .cover::before, .lesson .cover-meta, .lesson .cover .favorite, .lesson .subtitle span,
+  .lesson .step-header strong, .lesson .step-header .restart, .lesson-body .coach h3 span { display: none }
+  .lesson-back, .lesson-more, .lesson-count, .lesson-turn { display: inline-flex }
+  .lesson .cover h1 { min-width: 0; font-size: 16px }
+  .lesson .cover h1 button { min-height: 40px; text-wrap: nowrap }
+  .lesson .cover .subtitle { min-height: 40px; width: 32px; justify-content: center; flex-shrink: 0 }
+  .lesson-count { color: var(--muted); font-size: 13px; font-weight: 700; margin-left: auto; white-space: nowrap }
+  .lesson .coach {
+    grid-area: notes; align-self: stretch; align-items: center; min-height: min-content;
+    background: var(--surface); padding: 10px 13px; border-radius: 14px;
+  }
+  .lesson .coach > div { max-height: none; overflow: visible; line-height: 1.37 }
+  .lesson .coach p, .lesson .coach h3 { font-size: 14.5px; line-height: 1.37; letter-spacing: -.01em }
+  .lesson .coach p { color: #e0e4df }
+  .lesson .coach p b { color: inherit; font-weight: 710 }
+  .lesson-body .coach:has(.opponent) h3, .lesson-body .coach:has(.opponent) p:first-of-type { display: inline }
+  .lesson-body .coach:has(.opponent) h3::after { content: ' ' }
+  .lesson-body .coach.mistake h3::after { content: '. ' }
+  .lesson .coach .opponent { margin-top: 8px }
+  .lesson .step-header { grid-area: status; align-self: stretch; margin: 0; gap: 8px; padding-inline: 4px }
+  .lesson-turn { font-size: 13px; font-weight: 760 }
+  .lesson .progress-track { flex: 0 0 54%; gap: 0; border-radius: 4px; overflow: hidden }
+  .lesson .progress-track i { height: 3px; border-radius: 0 }
+  .lesson .board-frame { grid-area: board; align-self: stretch }
+  .lesson .playfield .board-tools { grid-area: history; align-self: center; height: 44px }
+  .lesson .playfield .board-tools > :not(:last-child),
+  .lesson .playfield .board-tools .icon:is(:first-child, :last-child) { display: none }
+  .lesson .playfield .board-tools > div:last-child { gap: 6px }
+  .lesson .playfield .board-tools .icon { width: 44px; height: 44px; border-radius: 12px; background: #242825 }
+  .lesson .actions { grid-area: buttons; align-self: center; gap: 6px }
+  .lesson .actions button { height: 44px; font-size: 14px; gap: 5px; padding: 0 4px }
+  .lesson .actions .primary { flex-grow: 1.2 }
+  .lesson:has(.finish) {
+    grid-template-areas: 'cover cover' 'result result' 'notes notes' 'status status' 'board board' 'history buttons';
+    grid-template-rows: var(--heading) 36px minmax(min-content, 1fr) var(--status) var(--square) var(--controls);
+  }
+  .lesson .finish-head { grid-area: result; align-self: center }
+  .lesson .finish-links { grid-area: status; align-self: center }
+  .lesson .finish .assessment { display: none }
+  .lesson .finish .coach h3 { margin-bottom: 0 }
+  .lesson .finish .coach p { font-size: 13px; line-height: 1.3 }
+}
+@media (min-width: 371px) and (max-width: 540px) and (max-aspect-ratio: 1/2) {
+  .workspace.lesson { --notes: 222px }
+  .lesson-body .coach { padding: 12px 16px }
+  .lesson-body .coach p, .lesson-body .coach h3 { font-size: 16px; line-height: 1.4 }
+  .lesson-body .coach .opponent { margin-top: 12px }
+}
+@media (max-width: 540px) and (orientation: portrait) and (max-height: 710px) {
+  .workspace.lesson { --heading: 44px; --status: 35px; --controls: 56px }
+}
+@media (max-width: 370px) and (orientation: portrait), (max-width: 540px) and (max-height: 640px) and (orientation: portrait) {
+  .workspace.lesson { --heading: 42px; --status: 34px; --controls: 54px; --notes: 155px; grid-template-columns: 90px minmax(0, 1fr) }
+  .lesson .cover h1 { font-size: 14px }
+  .lesson .cover .subtitle { width: 26px }
+  .lesson .coach { padding: 7px 10px }
+  .lesson .coach > div, .lesson .coach p, .lesson .coach h3 { font-size: 13px; line-height: 1.3 }
+  .lesson .coach .opponent { margin-top: 5px }
+  .lesson .playfield .board-tools .icon { width: 39px }
+  .lesson .actions button { font-size: 12px; gap: 3px }
+  .lesson .actions svg { width: 16px }
+  .lesson-sections button { font-size: 10px }
 }

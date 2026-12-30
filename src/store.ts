@@ -6,7 +6,7 @@ import type { Line } from './library.ts'
 export const storageKey = 'chess-ninja-v1'
 export const pages = ['train', 'openings', 'traps', 'game', 'progress'] as const
 export type Page = (typeof pages)[number]
-export type Sheet = 'settings' | 'modes' | 'import' | 'lines' | { course: string }
+export type Sheet = 'settings' | 'modes' | 'import' | 'lines' | 'lesson' | { course: string }
   | { analysis: string[]; side: Color; from?: number } | null
 
 function route() {

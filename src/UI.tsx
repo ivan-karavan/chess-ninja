@@ -54,29 +54,39 @@ export function ModeChoices() {
   </div>
 }
 
-export function Header() {
-  const { p, page, go, show, sheet } = useApp()
-  const days = streak(p)
+export function Navigation({ className }: { className: string }) {
+  const { page, go } = useApp()
+  return <nav className={className} aria-label="Разделы">
+    {pages.map(k => {
+      const { title, icon: Icon } = nav[k]
+      return <button key={k} onClick={() => go(k)} aria-current={page === k ? 'page' : undefined}>
+        <Icon size={20}/><span>{title}</span>
+      </button>
+    })}
+  </nav>
+}
+
+export function ModePicker() {
+  const { p, show, sheet } = useApp()
   const ModeIcon = modeIcons[p.session.mode]
+  return <button className="mode-picker" aria-haspopup="dialog" aria-expanded={sheet === 'modes'}
+    aria-label={'Режим тренировки. ' + modes[p.session.mode]} onClick={() => show('modes')}>
+    <ModeIcon size={17}/>{modes[p.session.mode]}<ChevronDown size={16}/>
+  </button>
+}
+
+export function Header() {
+  const { p, page, go, show } = useApp()
+  const days = streak(p)
   return <header className="top">
     <div className="bar">
       <button className="brand" onClick={() => go('train')} aria-label="Chess Ninja">
         <img src="./ninja.svg" alt="" width="44" height="44"/>
         <span>Chess<span>Ninja</span></span>
       </button>
-      <nav className="nav" aria-label="Разделы">
-        {pages.map(k => {
-          const { title, icon: Icon } = nav[k]
-          return <button key={k} onClick={() => go(k)} aria-current={page === k ? 'page' : undefined}>
-            <Icon size={20} strokeWidth={2}/><span>{title}</span>
-          </button>
-        })}
-      </nav>
+      <Navigation className="nav"/>
       <div className="head-actions">
-        {page === 'train' && <button className="mode-picker" aria-haspopup="dialog" aria-expanded={sheet === 'modes'}
-          aria-label={'Режим тренировки. ' + modes[p.session.mode]} onClick={() => show('modes')}>
-          <ModeIcon size={17}/>{modes[p.session.mode]}<ChevronDown size={16}/>
-        </button>}
+        {page === 'train' && <ModePicker/>}
         <button className="streak" aria-label={'Серия тренировок, ' + days + ' ' + plural(days, 'день', 'дня', 'дней')} onClick={() => go('progress')}>
           <Flame size={20} fill="currentColor"/><b>{days}</b>
         </button>

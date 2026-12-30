@@ -43,6 +43,7 @@ test('a scoped upgrade preserves progress and replaces only this app cache', asy
     assets.set('/chess/sw.js', Buffer.from(assets.get('/chess/sw.js')!.toString()
       .replace(/const REVISION = "[a-f0-9]+"/, 'const REVISION = "second"')))
     await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
+    await page.getByRole('button', { name: 'Меню тренировки' }).tap()
     await page.getByRole('button', { name: 'Настройки' }).tap()
     const apply = page.getByRole('button', { name: 'Применить обновление' })
     await expect(apply).toBeVisible({ timeout: 9000 })
