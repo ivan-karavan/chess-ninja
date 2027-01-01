@@ -25,7 +25,7 @@ for (const [width, height] of trainingSizes) {
     await tap(page, 'Практика')
     await page.setViewportSize({ width, height })
     const selectors = ['.cover', '.chessboard', '.board-tools', '.training-panel', '.step-header',
-      '.progress-track', '.restart', '.coach', '.actions .inspect', '.actions .primary', '.lesson-more']
+      '.progress-track', '.restart', '.coach', '.actions .inspect', '.actions .primary', '.lesson-more', '.nav']
     const initial = await layout(page, selectors)
     async function check(state: string) {
       // Let the pressed button return to its unscaled size.
@@ -67,6 +67,11 @@ async function fitsScreen(page: Page) {
       const bottom = !dialog && nav.top > innerHeight / 2 ? nav.top : innerHeight
       const board = root.querySelector('.chessboard')?.getBoundingClientRect()
       if (board && board.width < Math.min(innerWidth, innerHeight) * .55) issues.push('board too small')
+      const notes = root.querySelector('.lesson .coach > div')
+      if (notes && board && innerWidth <= 540 && innerWidth < innerHeight) {
+        if (notes.scrollHeight > notes.clientHeight + 1) issues.push('scrolling explanation')
+        if (notes.getBoundingClientRect().bottom > board.top) issues.push('explanation overlaps board')
+      }
       for (const element of root.querySelectorAll('.chessboard,.training-panel,.coach,.evaluation,.actions,.game-actions,.finish-links')) {
         const rect = element.getBoundingClientRect()
         if (rect.bottom > bottom + 1 || rect.top < -1) issues.push(element.className + ' outside viewport')
@@ -126,7 +131,7 @@ test('a long pair of move explanations leaves room for the board and controls', 
   for (const [width, height] of [[320,568],[360,640],[375,667],[390,664],[390,844],[480,320]]) {
     await page.setViewportSize({ width, height })
     if (width < height) {
-      const bounds = await layout(page, ['.coach', '.coach .opponent', '.chessboard', '.actions', '.board-tools'])
+      const bounds = await layout(page, ['.coach', '.coach .opponent', '.chessboard', '.actions', '.board-tools', '.nav'])
       const notes = bounds['.coach']
       const reply = bounds['.coach .opponent']
       const board = bounds['.chessboard']
@@ -135,18 +140,23 @@ test('a long pair of move explanations leaves room for the board and controls', 
       expect(board.y + board.height).toBeLessThanOrEqual(bounds['.actions'].y)
       expect(bounds['.actions'].y).toBe(bounds['.board-tools'].y)
       expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height + 1)
-      await expect(page.getByRole('navigation')).toBeHidden()
+      expect(bounds['.actions'].y + bounds['.actions'].height).toBeLessThanOrEqual(bounds['.nav'].y - 3)
+      expect(bounds['.nav'].y + bounds['.nav'].height).toBe(height)
+      await expect(page.getByRole('navigation')).toBeVisible()
     }
     await page.screenshot({ path: info.outputPath('reply-' + width + 'x' + height + '.png'), scale: 'css' })
   }
-  await page.setViewportSize({ width: 375, height: 812 })
-  await page.evaluate(() => {
-    document.documentElement.style.setProperty('--safe-top', '44px')
-    document.documentElement.style.setProperty('--safe-bottom', '34px')
-  })
-  const safe = await layout(page, ['.cover', '.actions'])
-  expect(safe['.cover'].y).toBeGreaterThanOrEqual(44)
-  expect(safe['.actions'].y + safe['.actions'].height).toBeLessThanOrEqual(812 - 34)
+  const [width, height, top, bottom] = info.project.name === 'android' ? [360, 780, 28, 24] : [375, 812, 44, 34]
+  await page.setViewportSize({ width, height })
+  await page.evaluate(({ top, bottom }) => {
+    document.documentElement.style.setProperty('--safe-top', top + 'px')
+    document.documentElement.style.setProperty('--safe-bottom', bottom + 'px')
+  }, { top, bottom })
+  const safe = await layout(page, ['.cover', '.actions', '.nav', '.nav button'])
+  expect(safe['.cover'].y).toBeGreaterThanOrEqual(top)
+  expect(safe['.actions'].y + safe['.actions'].height).toBeLessThanOrEqual(safe['.nav'].y - 3)
+  expect(safe['.nav button'].y + safe['.nav button'].height).toBe(height - bottom)
+  expect(await coach.locator('div').evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
   await page.evaluate(() => {
     document.documentElement.style.removeProperty('--safe-top')
     document.documentElement.style.removeProperty('--safe-bottom')
@@ -270,7 +280,6 @@ test('mode choices and game setup from a lesson fit without scrolling', async ({
   await fitsScreen(page)
   await page.setViewportSize({ width: 320, height: 568 })
   await tap(page, 'Закрыть')
-  await tap(page, 'Меню тренировки')
   await tap(page, 'Игра')
   await expect(page.getByRole('button', { name: 'Из позиции тренировки' })).toBeVisible()
   await fitsScreen(page)

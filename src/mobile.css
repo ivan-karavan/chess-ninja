@@ -121,7 +121,7 @@
   .coach h3 span { margin-top: 0; font-size: .94em }
   .coach p { font-size: 14px; line-height: 1.35 }
   .coach .opponent { margin-top: 4px }
-  .coach.mistake p + p { margin-top: 3px }
+  .coach .alternative { margin-top: 3px }
   .actions { gap: 9px }
   .actions button { height: 44px; border-radius: 12px; white-space: normal; line-height: 1.2 }
   .finish-head { gap: 7px; flex-wrap: nowrap }
@@ -196,7 +196,8 @@
     --field-width: min(100vw - 24px, 680px);
     --panel-min: 228px;
     width: var(--field-width); max-width: none; margin-block: 0; padding-block: 0 8px;
-    height: calc(100dvh - var(--top) - var(--bottom) - var(--safe-top) - var(--safe-bottom) - 1px);
+    --available: calc(100dvh - var(--top) - var(--bottom) - var(--safe-top) - var(--safe-bottom) - 1px);
+    height: var(--available);
     max-height: calc(100vw + 360px);
     grid-template-areas: 'cover' 'play' 'panel'; grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, calc(var(--field-width) + var(--tools-height))) minmax(var(--panel-min), 1fr);
@@ -416,21 +417,17 @@
 
 .lesson-back, .lesson-more, .lesson-count, .lesson-turn { display: none }
 .actions .lesson-hint:not(:disabled) { background: #382921; color: #ff9b7c }
-.lesson-options, .lesson-sections { display: flex; align-items: center; gap: 6px }
+.lesson-options { display: flex; align-items: center; gap: 6px }
 .lesson-options .mode-picker { display: flex; margin-right: auto }
 .lesson-options .favorite { position: static; transform: none }
-.lesson-menu .restart { width: 100%; height: 44px; background: var(--raised); margin-block: 10px 16px }
-.lesson-sections { border-top: 1px solid var(--stroke); padding-top: 14px; gap: 0 }
-.lesson-sections button { flex: 1; flex-direction: column; font-size: 11px; gap: 5px; min-height: 44px }
-.lesson-sections [aria-current] { color: var(--accent) }
+.lesson-menu .restart { width: 100%; height: 44px; background: var(--raised); margin-top: 10px }
 
 @media (max-width: 540px) and (orientation: portrait) {
-  #root:has(.lesson) { padding-bottom: var(--safe-bottom) }
-  #root:has(.lesson) > .top { display: none }
+  #root:has(.lesson) { --top: 0px }
+  #root:has(.lesson) :is(.brand, .head-actions) { display: none }
   /* Reserve the same board and toolbar rows across moves. Exceptionally long
      text can grow the page instead of scrolling inside the explanation. */
   .workspace.lesson {
-    --available: calc(100dvh - var(--safe-top) - var(--safe-bottom));
     --heading: 48px; --status: 40px; --controls: 62px; --notes: 181px;
     --square: min(var(--field-width), max(55vw, var(--available) - var(--heading) - var(--status) - var(--controls) - var(--notes)));
     height: auto; min-height: var(--available); max-height: none; gap: 0; padding: 0;
@@ -458,10 +455,10 @@
   .lesson .coach p, .lesson .coach h3 { font-size: 14.5px; line-height: 1.37; letter-spacing: -.01em }
   .lesson .coach p { color: #e0e4df }
   .lesson .coach p b { color: inherit; font-weight: 710 }
-  .lesson-body .coach:has(.opponent) h3, .lesson-body .coach:has(.opponent) p:first-of-type { display: inline }
+  .lesson-body .coach:is(:has(.opponent), .mistake) :is(h3, p:first-of-type) { display: inline }
   .lesson-body .coach:has(.opponent) h3::after { content: ' ' }
   .lesson-body .coach.mistake h3::after { content: '. ' }
-  .lesson .coach .opponent { margin-top: 8px }
+  .lesson .coach :is(.opponent, .alternative) { margin-top: 8px }
   .lesson .step-header { grid-area: status; align-self: stretch; margin: 0; gap: 8px; padding-inline: 4px }
   .lesson-turn { font-size: 13px; font-weight: 760 }
   .lesson .progress-track { flex: 0 0 54%; gap: 0; border-radius: 4px; overflow: hidden }
@@ -489,7 +486,7 @@
   .workspace.lesson { --notes: 222px }
   .lesson-body .coach { padding: 12px 16px }
   .lesson-body .coach p, .lesson-body .coach h3 { font-size: 16px; line-height: 1.4 }
-  .lesson-body .coach .opponent { margin-top: 12px }
+  .lesson-body .coach :is(.opponent, .alternative) { margin-top: 12px }
 }
 @media (max-width: 540px) and (orientation: portrait) and (max-height: 710px) {
   .workspace.lesson { --heading: 44px; --status: 35px; --controls: 56px }
@@ -499,10 +496,16 @@
   .lesson .cover h1 { font-size: 14px }
   .lesson .cover .subtitle { width: 26px }
   .lesson .coach { padding: 7px 10px }
-  .lesson .coach > div, .lesson .coach p, .lesson .coach h3 { font-size: 13px; line-height: 1.3 }
-  .lesson .coach .opponent { margin-top: 5px }
+  .lesson .coach > div, .lesson .coach p, .lesson .coach h3 { font-size: clamp(13px, 4vw, 14.5px); line-height: 1.3 }
+  .lesson .coach :is(.opponent, .alternative) { margin-top: 5px }
   .lesson .playfield .board-tools .icon { width: 39px }
   .lesson .actions button { font-size: 12px; gap: 3px }
   .lesson .actions svg { width: 16px }
-  .lesson-sections button { font-size: 10px }
+}
+@media (max-width: 540px) and (orientation: portrait) and (max-height: 520px) {
+  .workspace.lesson { --heading: 40px; --status: 28px; --controls: 50px }
+  .lesson .cover .icon { height: 40px }
+  .lesson .coach { padding-block: 4px }
+  .lesson .coach :is(.opponent, .alternative) { margin-top: 3px }
+  .lesson .finish-links button { min-height: 28px }
 }

@@ -188,11 +188,10 @@ a, .text-button, .file { color: var(--accent) }
 .coach .opponent { margin-top: 10px }
 .coach.success h3, .coach.success .coach-icon { color: var(--positive) }
 .coach.success .coach-icon { border-color: #466145; background: #293829 }
-.coach.mistake h3 { color: #ff987d }
+.coach.mistake h3, .coach .alternative strong { color: #ff987d }
+.coach.mistake:has(.alternative) h3 { color: var(--positive) }
 .coach.mistake p b { color: #edece7 }
-.coach.mistake p b:first-of-type { color: #ff987d }
-.coach.mistake p + p { margin-top: 6px }
-.coach.mistake p + p b:first-of-type { color: var(--positive) }
+.coach .alternative { margin-top: 6px }
 .actions { gap: 10px; width: 100% }
 .actions:empty { display: none }
 .training-panel .actions { flex-direction: column-reverse }

@@ -6,7 +6,7 @@ import { Board } from './Board.tsx'
 import { PositionPlan } from './Catalog.tsx'
 import { commentary, identify } from './coach.ts'
 import { names } from './Pieces.tsx'
-import { BoardTools, ModeChoices, ModePicker, Navigation, Sheet, Side, opposite } from './UI.tsx'
+import { BoardTools, ModeChoices, ModePicker, Sheet, Side, opposite } from './UI.tsx'
 import { byCourse, studyLines, traps, type Line } from './library.ts'
 import { feedback, useApp } from './store.ts'
 import { answer, getLine, giveHint, isUserTurn, recordGuidance, replay, reply, shouldReveal, trainingName, type Mode } from './training.ts'
@@ -31,7 +31,7 @@ function Cover({ line, step, turns }: { line: Line; step: number; turns: number 
   const title = !course ? personalTitle : isTrap ? name : course.title
   const subtitle = isTrap ? course!.title : !course ? 'Мои варианты' : name
   return <section className="cover">
-    <button className="lesson-back icon" aria-label={isTrap ? 'Ловушки' : 'Дебюты'}
+    <button className="lesson-back icon" aria-label={isTrap ? 'Назад к ловушкам' : 'Назад к дебютам'}
       onClick={() => go(isTrap ? 'traps' : 'openings')}><ArrowLeft size={21}/></button>
     <div className="cover-meta">
       {isTrap && <span className="trap-tag"><Zap size={14}/> Ловушка</span>}
@@ -60,8 +60,9 @@ function notation(text: string) {
     .map((part, j) => j % 2 ? <b key={j}>{part}</b> : part)
 }
 
-function Coach({ title, text, tone = '', next, opponent, assessment }: {
-  title: string; text: string; tone?: string; next?: ReactNode; opponent?: ReactNode; assessment?: string
+function Coach({ title, text, tone = '', next, detail, assessment }: {
+  title: string; text: string; tone?: string; next?: ReactNode; assessment?: string
+  detail?: { className: string; title: string; text: string }
 }) {
   return <div className={'coach ' + tone} role="status" aria-live="polite">
     <span className="coach-icon">
@@ -69,10 +70,10 @@ function Coach({ title, text, tone = '', next, opponent, assessment }: {
         <img src="./ninja.svg" width="38" height="38" alt=""/>}
     </span>
     {/* A new explanation starts at the top even if the previous one was scrolled. */}
-    <div key={title + text}>
+    <div key={title + text + (detail?.title ?? '')}>
       <h3>{title}{next && <span>{next}</span>}</h3>
-      {text.split('\n').map((row, i) => <p key={i}>{notation(row)}</p>)}
-      {opponent}
+      <p>{notation(text)}</p>
+      {detail && <p className={detail.className}><strong>{detail.title}</strong>{' '}{notation(detail.text)}</p>}
       {assessment && <p className="assessment">{assessment}</p>}
     </div>
   </div>
@@ -203,24 +204,25 @@ export function Trainer() {
     }
     if (wrong && expected) {
       const alternative = identify(line, ply, wrong.san)
-      const title = alternative ? wrong.san + ' · ' + alternative : 'Другой вариант'
-      const tried = (alternative ? '' : wrong.san + '. ') + commentary(line, ply, wrong)
-      const correction = reveal ? '\nСыграйте ' + expected.san + '. ' + commentary(line, ply, expected) : ''
-      return <Coach tone="mistake" title={title} text={tried + correction}/>
+      const title = alternative ? wrong.san + ' · ' + alternative : 'Другой вариант · ' + wrong.san
+      const text = commentary(line, ply, wrong)
+      if (!reveal) return <Coach tone="mistake" title={title} text={text}/>
+      return <Coach tone="mistake" title={'Сыграйте ' + expected.san} text={commentary(line, ply, expected)}
+        detail={{ className: 'alternative', title: title + '.', text }}/>
     }
-    const opponent = theirs && !hideReply && <p className="opponent">
-      <strong>{last.color === 'w' ? 'Белые' : 'Чёрные'} · {last.san}</strong>{' '}
-      {notation(commentary(line, ply - 1, last))}
-    </p>
+    const opponent = theirs && !hideReply ? {
+      className: 'opponent', title: (last.color === 'w' ? 'Белые' : 'Чёрные') + ' · ' + last.san,
+      text: commentary(line, ply - 1, last),
+    } : undefined
     if (reveal && expected && (s.hint || !own)) {
-      return <Coach title={instruction(expected)} text={commentary(line, ply, expected)} opponent={opponent}/>
+      return <Coach title={instruction(expected)} text={commentary(line, ply, expected)} detail={opponent}/>
     }
     if (own) {
       return <Coach tone="success" title={'Верно · ' + own.san} text={commentary(line, ownPly, own)}
-        next={complete ? plan : next} opponent={opponent} assessment={complete ? line.guide?.assessment : undefined}/>
+        next={complete ? plan : next} detail={opponent} assessment={complete ? line.guide?.assessment : undefined}/>
     }
     if (!user) return <Coach title="Ход белых" text="Вы играете за чёрных."/>
-    return <Coach title={turn} text={prompt(line, ply, s.mode)} opponent={opponent}/>
+    return <Coach title={turn} text={prompt(line, ply, s.mode)} detail={opponent}/>
   }
 
   const initial = s.start === 0 || !line.start
@@ -279,7 +281,6 @@ export function Trainer() {
       </div>
       {tools}
       {restart}
-      <Navigation className="lesson-sections"/>
     </Sheet>}
   </main>
 }

@@ -54,9 +54,9 @@ export function ModeChoices() {
   </div>
 }
 
-export function Navigation({ className }: { className: string }) {
+function Navigation() {
   const { page, go } = useApp()
-  return <nav className={className} aria-label="Разделы">
+  return <nav className="nav" aria-label="Разделы">
     {pages.map(k => {
       const { title, icon: Icon } = nav[k]
       return <button key={k} onClick={() => go(k)} aria-current={page === k ? 'page' : undefined}>
@@ -84,7 +84,7 @@ export function Header() {
         <img src="./ninja.svg" alt="" width="44" height="44"/>
         <span>Chess<span>Ninja</span></span>
       </button>
-      <Navigation className="nav"/>
+      <Navigation/>
       <div className="head-actions">
         {page === 'train' && <ModePicker/>}
         <button className="streak" aria-label={'Серия тренировок, ' + days + ' ' + plural(days, 'день', 'дня', 'дней')} onClick={() => go('progress')}>
